@@ -54,7 +54,7 @@ function configureHooks(scriptPath, enable, home = os.homedir()) {
     let cfg = { ...t.base };
     if (fs.existsSync(file)) {
       try {
-        cfg = JSON.parse(fs.readFileSync(file, "utf8") || "{}");
+        cfg = { ...t.base, ...JSON.parse(fs.readFileSync(file, "utf8") || "{}") };
       } catch {
         results.push(`${t.name}: couldn't parse ${file}, left unchanged`);
         continue;
