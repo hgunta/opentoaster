@@ -119,9 +119,9 @@ function setupTerminalHooks(enable) {
     results = [`Failed: ${err.message}`];
   }
   const tips = enable
-    ? "\n\nStart a new session in each tool to pick this up. In Codex, run /hooks once and trust the Toaster hooks."
+    ? "\n\nStart a new session in each tool (restart Cursor) to pick this up. In Codex, run /hooks once and trust the Toaster hooks."
     : "";
-  dialog.showMessageBox({ type: "info", title: "OpenToaster", message: "Terminal tools", detail: results.join("\n") + tips });
+  dialog.showMessageBox({ type: "info", title: "OpenToaster", message: "Coding tools", detail: results.join("\n") + tips });
 }
 
 const currentTheme = () =>
@@ -189,12 +189,12 @@ function menuTemplate() {
     },
     { type: "separator" },
     {
-      label: "Connect Claude Code, Codex and Gemini CLI",
+      label: "Connect Claude Code, Codex, Gemini CLI and Cursor",
       visible: process.platform === "win32",
       click: () => setupTerminalHooks(true)
     },
     {
-      label: "Disconnect terminal tools",
+      label: "Disconnect coding tools",
       visible: process.platform === "win32",
       click: () => setupTerminalHooks(false)
     },

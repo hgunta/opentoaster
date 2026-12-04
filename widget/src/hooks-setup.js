@@ -1,4 +1,4 @@
-// Adds (or removes) Toaster hooks in the user-level configs of Claude Code, Codex and Gemini CLI.
+// Adds (or removes) Toaster hooks in the user-level configs of Claude Code, Codex, Gemini CLI and Cursor.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -25,6 +25,16 @@ const TOOLS = [
     file: [".gemini", "settings.json"],
     events: ["BeforeAgent", "AfterAgent", "SessionEnd"],
     handler: (command) => ({ name: "toaster", type: "command", command, timeout: 5000 })
+  },
+  {
+    // Cursor's hooks.json lists hook entries directly under each event, without matcher groups.
+    name: "Cursor",
+    tool: "cursor",
+    file: [".cursor", "hooks.json"],
+    events: ["beforeSubmitPrompt", "stop", "sessionEnd"],
+    flat: true,
+    base: { version: 1 },
+    handler: (command) => ({ command, timeout: 10 })
   }
 ];
 
@@ -41,7 +51,7 @@ function configureHooks(scriptPath, enable, home = os.homedir()) {
       if (enable) results.push(`${t.name}: not found, skipped`);
       continue;
     }
-    let cfg = {};
+    let cfg = { ...t.base };
     if (fs.existsSync(file)) {
       try {
         cfg = JSON.parse(fs.readFileSync(file, "utf8") || "{}");
@@ -52,11 +62,15 @@ function configureHooks(scriptPath, enable, home = os.homedir()) {
       if (!fs.existsSync(`${file}.toaster-backup`)) fs.copyFileSync(file, `${file}.toaster-backup`);
     }
     const hooks = cfg.hooks || {};
+    const isOurs = (h) => String(h.command || "").includes(MARK);
     for (const ev of t.events) {
-      const groups = (hooks[ev] || [])
-        .map((g) => ({ ...g, hooks: (g.hooks || []).filter((h) => !String(h.command || "").includes(MARK)) }))
-        .filter((g) => g.hooks.length);
-      if (enable) groups.push({ hooks: [t.handler(hookCommand(scriptPath, t.tool))] });
+      const groups = t.flat
+        ? (hooks[ev] || []).filter((h) => !isOurs(h))
+        : (hooks[ev] || [])
+            .map((g) => ({ ...g, hooks: (g.hooks || []).filter((h) => !isOurs(h)) }))
+            .filter((g) => g.hooks.length);
+      const entry = t.handler(hookCommand(scriptPath, t.tool));
+      if (enable) groups.push(t.flat ? entry : { hooks: [entry] });
       if (groups.length) hooks[ev] = groups;
       else delete hooks[ev];
     }
