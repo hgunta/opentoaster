@@ -23,6 +23,11 @@ function applyDesktopWindows(threads, windows, now = Date.now()) {
         }
         continue;
       }
+      // A different chat in the same window: keep the previous chat's unread result as its own row.
+      if (prev && !prev.seen && prev.title !== title) {
+        const archived = `${id}#${prev.startedAt}`;
+        threads.set(archived, { ...prev, tabId: archived });
+      }
       threads.set(id, {
         tabId: id, site: "Claude", favIconUrl: ICON, browser: "Claude Desktop", title,
         status: "generating", startedAt: now, finishedAt: null, seen: false

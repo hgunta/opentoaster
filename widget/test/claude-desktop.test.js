@@ -21,6 +21,22 @@ test("a Claude window replying toasts, then pops Ready when the reply ends", () 
   assert.equal(applyDesktopWindows(threads, [{ id: "42", busy: false, title: "" }], 4000), false);
 });
 
+test("a new chat in the same window keeps the previous unread result", () => {
+  const threads = new Map();
+  applyDesktopWindows(threads, [{ id: "42", busy: true, title: "Toaster story" }], 1000);
+  applyDesktopWindows(threads, [{ id: "42", busy: false }], 2000);
+  applyDesktopWindows(threads, [{ id: "42", busy: true, title: "Bread poem" }], 3000);
+  const old = threads.get("claude-desktop:42#1000");
+  assert.deepEqual(
+    { tabId: old.tabId, title: old.title, status: old.status, seen: old.seen },
+    { tabId: "claude-desktop:42#1000", title: "Toaster story", status: "done", seen: false }
+  );
+  assert.equal(threads.get("claude-desktop:42").title, "Bread poem");
+  applyDesktopWindows(threads, [{ id: "42", busy: false }], 4000);
+  applyDesktopWindows(threads, [{ id: "42", busy: true, title: "Bread poem" }], 5000);
+  assert.equal(threads.size, 2);
+});
+
 test("closing a window drops its unfinished row but keeps finished ones and other rows", () => {
   const threads = new Map([
     ["claude:abc", { tabId: "claude:abc", status: "generating" }],
