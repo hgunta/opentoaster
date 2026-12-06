@@ -40,6 +40,8 @@
   const GENERIC_LABEL = /\bstop\s+(generating|streaming|response|answering|task|run|agent)\b/i;
   const POLL_MS = 750;
   const FINISH_DEBOUNCE_MS = 1500;
+  // Long enough for a reloaded chat to render its Stop button if it's still working.
+  const SETTLE_MS = 15000;
 
   const site = SITES[location.hostname];
   if (!site) return;
@@ -115,6 +117,8 @@
   let idleSince = null;
   let lastTitle = "";
   let alive = true;
+  let settled = false;
+  const loadedAt = Date.now();
 
   function send(type) {
     if (!alive) return;
@@ -135,6 +139,7 @@
   function tick() {
     const now = Date.now();
     if (isGenerating()) {
+      settled = true;
       idleSince = null;
       if (!generating) {
         generating = true;
@@ -147,6 +152,10 @@
         idleSince = null;
         send("finished");
       }
+    }
+    if (!settled && now - loadedAt >= SETTLE_MS) {
+      settled = true;
+      send("settled");
     }
     if (document.title !== lastTitle) {
       lastTitle = document.title;
