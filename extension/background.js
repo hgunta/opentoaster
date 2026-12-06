@@ -62,7 +62,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === "finished" || (msg.type === "settled" && prev?.status === "generating" && prev.revivedAt)) {
       Object.assign(t, { status: "done", finishedAt: Date.now(), seen: await isTabFocused(tab) });
     }
-    if (msg.type !== "hello" && msg.type !== "update") delete t.revivedAt;
+    if (t.status !== "generating") delete t.revivedAt;
     threads[tab.id] = t;
   });
 });
@@ -122,7 +122,8 @@ function reviveStuckTabs() {
     for (const t of Object.values(threads)) {
       if (t.status !== "generating" || Date.now() - (t.revivedAt || 0) < REVIVE_INTERVAL_MS) continue;
       const tab = await chrome.tabs.get(t.tabId).catch(() => null);
-      if (!tab) {
+      // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
+      if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
         delete threads[t.tabId];
       } else if (tab.discarded || tab.frozen) {
         t.revivedAt = Date.now();

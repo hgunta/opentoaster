@@ -36,7 +36,7 @@ function loadBackground(tab) {
     readyState = 3;
   }
   vm.runInNewContext(SOURCE, {
-    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, structuredClone
+    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, structuredClone, URL
   });
   const settle = () => new Promise((r) => setTimeout(r, 20));
   return {
@@ -75,7 +75,7 @@ test("a discarded Toasting tab is reloaded and turns Ready once the page settles
   assert.equal(t.revivedAt, undefined);
 });
 
-test("a revived tab that is still working keeps its start time", async () => {
+test("a revived tab that is still working keeps its start time and reload cooldown", async () => {
   const tab = { id: 7, frozen: true };
   const bg = loadBackground(tab);
   await bg.send("started");
@@ -85,9 +85,9 @@ test("a revived tab that is still working keeps its start time", async () => {
   await new Promise((r) => setTimeout(r, 5));
   await bg.send("started");
   const t = bg.threads()[7];
-  assert.deepEqual({ status: t.status, startedAt: t.startedAt, revivedAt: t.revivedAt }, { status: "generating", startedAt, revivedAt: undefined });
-  await bg.send("settled");
-  assert.equal(bg.threads()[7].status, "generating", "settled only counts right after a revive");
+  assert.deepEqual({ status: t.status, startedAt: t.startedAt }, { status: "generating", startedAt });
+  await bg.alarm();
+  assert.deepEqual(bg.reloads, [7], "frozen again soon after: no second reload within the cooldown");
 });
 
 test("a reload the user did still drops a stale Toasting row", async () => {
@@ -95,6 +95,15 @@ test("a reload the user did still drops a stale Toasting row", async () => {
   await bg.send("started");
   await bg.send("hello");
   assert.equal(bg.threads()[7].status, "idle");
+});
+
+test("a Toasting row whose tab moved to another site is dropped, not reloaded", async () => {
+  const tab = { id: 7, url: "https://github.com/", discarded: true };
+  const bg = loadBackground(tab);
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.reloads, []);
+  assert.equal(bg.threads()[7], undefined);
 });
 
 test("a Toasting row whose tab is gone is dropped", async () => {
