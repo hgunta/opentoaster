@@ -54,14 +54,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       favIconUrl: tab.favIconUrl || prev?.favIconUrl || null
     };
     // A reload the user did drops a stale Toasting row; one we did to revive the tab keeps it until the page settles.
-    if (msg.type === "hello" && prev?.status === "generating" && !prev.revivedAt) t.status = "idle";
+    if (msg.type === "hello" && prev?.status === "generating" && !prev.reviving) t.status = "idle";
     if (msg.type === "started") {
       const startedAt = prev?.status === "generating" ? prev.startedAt : Date.now();
       Object.assign(t, { status: "generating", startedAt, finishedAt: null, seen: false });
     }
-    if (msg.type === "finished" || (msg.type === "settled" && prev?.status === "generating" && prev.revivedAt)) {
+    if (msg.type === "finished" || (msg.type === "settled" && prev?.status === "generating" && prev.reviving)) {
       Object.assign(t, { status: "done", finishedAt: Date.now(), seen: await isTabFocused(tab) });
     }
+    // `reviving` lasts only until the reloaded page reports; `revivedAt` is the reload cooldown for the whole task.
+    if (msg.type !== "hello" && msg.type !== "update") delete t.reviving;
     if (t.status !== "generating") delete t.revivedAt;
     threads[tab.id] = t;
   });
@@ -126,7 +128,7 @@ function reviveStuckTabs() {
       if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
         delete threads[t.tabId];
       } else if (tab.discarded || tab.frozen) {
-        t.revivedAt = Date.now();
+        Object.assign(t, { revivedAt: Date.now(), reviving: true });
         chrome.tabs.reload(t.tabId).catch(() => {});
       }
     }

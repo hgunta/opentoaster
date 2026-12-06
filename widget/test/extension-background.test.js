@@ -88,6 +88,10 @@ test("a revived tab that is still working keeps its start time and reload cooldo
   assert.deepEqual({ status: t.status, startedAt: t.startedAt }, { status: "generating", startedAt });
   await bg.alarm();
   assert.deepEqual(bg.reloads, [7], "frozen again soon after: no second reload within the cooldown");
+
+  await bg.send("hello");
+  await bg.send("settled");
+  assert.equal(bg.threads()[7].status, "idle", "a later page load in the tab is a normal reload, not a revive");
 });
 
 test("a reload the user did still drops a stale Toasting row", async () => {
