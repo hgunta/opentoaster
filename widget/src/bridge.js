@@ -1,8 +1,10 @@
 // Local server on 127.0.0.1:47823.
 // - WebSocket: the browser extension streams chat-tab state. Each browser is its own connection.
 // - POST /hook/<tool>: Claude Code, Codex and Gemini CLI hooks report turn start/finish.
+// - desktopWindows(): the Claude Desktop watcher reports which Claude windows are replying.
 const http = require("http");
 const { WebSocketServer } = require("ws");
+const { applyDesktopWindows } = require("./claude-desktop");
 
 const PORT = 47823;
 const favicon = (domain) => `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
@@ -25,7 +27,7 @@ function startBridge(onChange) {
     for (const [cid, c] of clients) {
       for (const t of c.threads) threads.push({ ...t, key: `${cid}:${t.tabId}`, clientId: cid, browser: c.browser });
     }
-    for (const t of cli.values()) threads.push({ ...t, key: `cli:${t.tabId}`, clientId: "cli", browser: "Terminal" });
+    for (const t of cli.values()) threads.push({ ...t, key: `cli:${t.tabId}`, clientId: "cli", browser: t.browser || "Terminal" });
     return { connected: clients.size > 0 || cli.size > 0, threads };
   };
   const emit = () => onChange(snapshot());
@@ -131,6 +133,9 @@ function startBridge(onChange) {
 
   return {
     snapshot,
+    desktopWindows(windows) {
+      if (applyDesktopWindows(cli, windows)) emit();
+    },
     sendCommand(cmd) {
       if (cmd.clientId === "cli" || !cmd.clientId) applyLocal(cmd);
       if (cmd.clientId === "cli") return;

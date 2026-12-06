@@ -8,6 +8,7 @@ Know when your AI chats and coding agents are done, without babysitting them.
 | Claude.ai | Extension | Tested on mock pages only |
 | Codex web (chatgpt.com/codex), Claude Code on the web (claude.ai/code) | Extension | Best-guess detection, unverified |
 | Jules (jules.google.com), Devin (app.devin.ai) | Extension | Best-guess detection, unverified |
+| Claude Desktop (regular chats, Windows) | Widget watches the app's Stop response button via Windows UI Automation (tray: **Watch Claude Desktop chats**) | Tested with a real Claude Desktop chat on Windows |
 | Claude Code CLI, Codex CLI, Gemini CLI | Their hook settings, added by the widget | Hook setup and script tested on Windows; not yet with the real CLIs |
 
 Two parts:
