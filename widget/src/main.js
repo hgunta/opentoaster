@@ -7,6 +7,7 @@ const { startBridge } = require("./bridge");
 const { activateBrowser, createCommandHandler } = require("./focus-browser");
 const { configureHooks, MARK } = require("./hooks-setup");
 const { initUpdater, checkForUpdatesNow } = require("./updater");
+const { clampToWorkArea, resizeAnchored } = require("./window-position");
 
 const FULL_WIDTH = 320;
 const PILL = { width: 80, height: 80 };
@@ -46,11 +47,14 @@ function defaultPosition(width) {
 
 function createWindow() {
   const width = prefs.collapsed ? PILL.width : FULL_WIDTH;
-  const pos = prefs.x != null ? { x: prefs.x, y: prefs.y } : defaultPosition(width);
+  const pos = prefs.x != null && prefs.y != null ? { x: prefs.x, y: prefs.y } : defaultPosition(width);
+  const bounds = { ...pos, width, height: prefs.collapsed ? PILL.height : 200 };
+  // Recover a previously saved off-screen mini toaster on launch.
+  const initialBounds = prefs.collapsed
+    ? clampToWorkArea(bounds, screen.getDisplayMatching(bounds).workArea)
+    : bounds;
   win = new BrowserWindow({
-    ...pos,
-    width,
-    height: prefs.collapsed ? PILL.height : 200,
+    ...initialBounds,
     frame: false,
     transparent: process.platform !== "linux",
     backgroundColor: process.platform === "linux" ? "#17181c" : "#00000000",
@@ -207,22 +211,31 @@ nativeTheme.on("updated", sendTheme);
 ipcMain.on("set-collapsed", (_, collapsed) => {
   prefs.collapsed = collapsed;
   savePrefs();
-  const [x, y] = win.getPosition();
-  const [oldW] = win.getSize();
+  const bounds = win.getBounds();
   const newW = collapsed ? PILL.width : FULL_WIDTH;
-  // Keep the right edge anchored so the widget doesn't jump when the default spot is top-right.
+  // Keep the right edge when possible, but use the original window's display
+  // so a partly off-screen window cannot shrink into an unreachable toaster.
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const next = resizeAnchored(bounds, newW, collapsed ? PILL.height : bounds.height, workArea);
   win.setResizable(true);
-  win.setBounds({ x: x + oldW - newW, y, width: newW, height: collapsed ? PILL.height : win.getSize()[1] });
+  win.setBounds(next);
   win.setResizable(false);
+  const [x, y] = win.getPosition();
+  Object.assign(prefs, { x, y });
+  savePrefs();
 });
 ipcMain.on("fit-height", (_, height) => {
   if (prefs.collapsed) return;
   const h = Math.min(MAX_HEIGHT, Math.max(80, Math.ceil(height)));
-  const [w, oldH] = win.getSize();
-  if (h === oldH) return;
-  // Some window managers ignore setSize on non-resizable windows.
+  const bounds = win.getBounds();
+  if (h === bounds.height) return;
+  // Expansion can increase height after the renderer measures the card.
+  // Keep that growth within the current display, including its taskbar.
+  const next = h > bounds.height
+    ? clampToWorkArea({ ...bounds, height: h }, screen.getDisplayMatching(bounds).workArea)
+    : { ...bounds, height: h };
   win.setResizable(true);
-  win.setSize(w, h);
+  win.setBounds(next);
   win.setResizable(false);
 });
 let handleCommand;
