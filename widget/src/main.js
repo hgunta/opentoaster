@@ -6,6 +6,7 @@ const fs = require("fs");
 const { startBridge } = require("./bridge");
 const { activateBrowser, createCommandHandler } = require("./focus-browser");
 const { configureHooks, MARK } = require("./hooks-setup");
+const { watchClaudeDesktop, SCRIPT: DESKTOP_SCRIPT } = require("./claude-desktop");
 const { initUpdater, checkForUpdatesNow } = require("./updater");
 
 const FULL_WIDTH = 320;
@@ -88,6 +89,21 @@ function toggleCollapsed() {
   } else win.webContents.send("collapse", !prefs.collapsed);
 }
 
+let stopDesktopWatch;
+function setDesktopWatch(enable) {
+  if (stopDesktopWatch) stopDesktopWatch();
+  stopDesktopWatch = undefined;
+  if (!enable || process.platform !== "win32") return bridge.desktopWindows([]);
+  try {
+    // PowerShell can't run a script from inside the app's asar archive.
+    const script = path.join(app.getPath("userData"), DESKTOP_SCRIPT);
+    fs.copyFileSync(path.join(__dirname, "..", "assets", DESKTOP_SCRIPT), script);
+    stopDesktopWatch = watchClaudeDesktop(script, bridge.desktopWindows);
+  } catch (err) {
+    console.error("Claude Desktop watcher:", err.message);
+  }
+}
+
 function setupTerminalHooks(enable) {
   let results;
   try {
@@ -127,6 +143,17 @@ function menuTemplate() {
         prefs.startWithWindows = item.checked;
         savePrefs();
         refreshTray();
+      }
+    },
+    {
+      label: "Watch Claude Desktop chats",
+      type: "checkbox",
+      visible: process.platform === "win32",
+      checked: prefs.watchClaudeDesktop !== false,
+      click: (item) => {
+        prefs.watchClaudeDesktop = item.checked;
+        savePrefs();
+        setDesktopWatch(item.checked);
       }
     },
     {
@@ -263,6 +290,7 @@ if (process.argv.includes("--remove-hooks")) {
     });
     createWindow();
     buildTray();
+    setDesktopWatch(prefs.watchClaudeDesktop !== false);
     if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleCollapsed)) {
       dialog.showMessageBox({
         type: "warning",
@@ -276,4 +304,7 @@ if (process.argv.includes("--remove-hooks")) {
   app.on("window-all-closed", (e) => e.preventDefault());
 }
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  if (stopDesktopWatch) stopDesktopWatch();
+});
