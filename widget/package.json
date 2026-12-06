@@ -1,7 +1,7 @@
 {
   "name": "opentoaster",
   "productName": "OpenToaster",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Always-on-top toaster widget that shows which AI chats and coding agents are still running, finished, or read.",
   "main": "src/main.js",
   "author": "hgunta",
