@@ -24,7 +24,7 @@ async function isTabFocused(tab) {
   }
 }
 
-const TAB_EVENTS = new Set(["hello", "started", "finished", "update"]);
+const TAB_EVENTS = new Set(["hello", "started", "finished", "settled", "update"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "status") {
@@ -53,13 +53,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       url: msg.url,
       favIconUrl: tab.favIconUrl || prev?.favIconUrl || null
     };
-    if (msg.type === "hello" && prev?.status === "generating") t.status = "idle";
+    // A reload the user did drops a stale Toasting row; one we did to revive the tab keeps it until the page settles.
+    if (msg.type === "hello" && prev?.status === "generating" && !prev.reviving) t.status = "idle";
     if (msg.type === "started") {
-      Object.assign(t, { status: "generating", startedAt: Date.now(), finishedAt: null, seen: false });
+      const startedAt = prev?.status === "generating" ? prev.startedAt : Date.now();
+      Object.assign(t, { status: "generating", startedAt, finishedAt: null, seen: false });
     }
-    if (msg.type === "finished") {
+    if (msg.type === "finished" || (msg.type === "settled" && prev?.status === "generating" && prev.reviving)) {
       Object.assign(t, { status: "done", finishedAt: Date.now(), seen: await isTabFocused(tab) });
     }
+    // `reviving` lasts only until the reloaded page reports; `revivedAt` is the reload cooldown for the whole task.
+    if (msg.type !== "hello" && msg.type !== "update") delete t.reviving;
+    if (t.status !== "generating") delete t.revivedAt;
     threads[tab.id] = t;
   });
 });
@@ -109,6 +114,26 @@ chrome.tabs.onRemoved.addListener((tabId) =>
     delete threads[tabId];
   })
 );
+
+// Chrome can unload (discard) or freeze a background tab, which stops content.js before it reports "finished".
+// Reload such Toasting tabs so the page reports its real state; content.js sends "settled" if it's no longer working.
+const REVIVE_INTERVAL_MS = 5 * 60 * 1000;
+
+function reviveStuckTabs() {
+  return withThreads(async (threads) => {
+    for (const t of Object.values(threads)) {
+      if (t.status !== "generating" || Date.now() - (t.revivedAt || 0) < REVIVE_INTERVAL_MS) continue;
+      const tab = await chrome.tabs.get(t.tabId).catch(() => null);
+      // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
+      if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
+        delete threads[t.tabId];
+      } else if (tab.discarded || tab.frozen) {
+        Object.assign(t, { revivedAt: Date.now(), reviving: true });
+        chrome.tabs.reload(t.tabId).catch(() => {});
+      }
+    }
+  });
+}
 
 chrome.runtime.onStartup.addListener(() => chrome.storage.session.set({ threads: {} }));
 
@@ -171,5 +196,9 @@ function connectWidget() {
 }
 
 chrome.alarms.create("widget-reconnect", { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener((a) => a.name === "widget-reconnect" && connectWidget());
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name !== "widget-reconnect") return;
+  connectWidget();
+  reviveStuckTabs();
+});
 connectWidget();

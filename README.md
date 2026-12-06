@@ -45,7 +45,7 @@ Terminal threads show up as `<project folder> · <your prompt>`. Clicking one ma
 - Right-click the widget or the tray icon: Theme (Match Windows / Light / Dark), hide completely, toggle "Start with Windows", quit.
 
 ## How it works
-- `extension/content.js` checks each chat page for the site's "Stop" button, which only exists while a reply is streaming. Gone for 1.5 s = finished. If a site changes its markup, update `SITES` at the top of that file.
+- `extension/content.js` checks each chat page for the site's "Stop" button, which only exists while a reply is streaming. Gone for 1.5 s = finished. If Chrome unloads or freezes a tab that is still Toasting, the extension reloads it to check again. If a site changes its markup, update `SITES` at the top of that file.
 - Terminal hooks run `toaster-hook.ps1`, which POSTs the hook's JSON to `http://127.0.0.1:47823/hook/<tool>`. Requests from web pages are rejected.
 - The extension connects to the widget over `ws://127.0.0.1:47823` (localhost only; the widget only accepts browser-extension origins) and retries every 30 s if the widget isn't running.
 
