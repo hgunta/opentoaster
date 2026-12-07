@@ -1,0 +1,67 @@
+name: Chrome Web Store
+on:
+  pull_request:
+    paths:
+      - 'extension/**'
+      - 'scripts/chrome-publish*'
+      - 'widget/test/extension-background.test.js'
+      - '.github/workflows/chrome-store.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check status or submit for Google review
+        type: choice
+        options: [status, submit]
+        default: status
+        required: true
+      confirm_version:
+        description: For submit only, enter the exact extension manifest version
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: chrome-web-store-production
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --test scripts/chrome-publish.test.js widget/test/extension-background.test.js
+          node --check scripts/chrome-publish.js
+          node --check extension/background.js
+          node --check extension/content.js
+  chrome:
+    needs: test
+    environment: chrome-store-production
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package extension (manifest at zip root)
+        if: inputs.mode == 'submit'
+        run: |
+          cd extension
+          zip -qr "$RUNNER_TEMP/opentoaster-extension-store.zip" .
+      - name: Check status or submit approved version
+        env:
+          CWS_MODE: ${{ inputs.mode }}
+          CWS_CONFIRM_VERSION: ${{ inputs.confirm_version }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_PRODUCTION_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_PRODUCTION_SERVICE_ACCOUNT_JSON }}
+          CWS_ZIP: ${{ runner.temp }}/opentoaster-extension-store.zip
+        run: node scripts/chrome-publish.js
