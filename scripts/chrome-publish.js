@@ -85,8 +85,8 @@ async function main() {
   versionParts(version);
   if (!["status", "submit"].includes(mode)) throw Error("Invalid mode");
   if (mode === "submit" && process.env.CWS_CONFIRM_VERSION !== version) throw Error("Enter the exact manifest version to approve submission");
-  if (!process.env.CWS_SERVICE_ACCOUNT_JSON || !process.env.CWS_PUBLISHER_ID) throw Error("Configure GitHub secret CWS_SERVICE_ACCOUNT_JSON and variable CWS_PUBLISHER_ID");
-  const token = await tokenFor(process.env.CWS_SERVICE_ACCOUNT_JSON);
+  if (!process.env.CWS_PRODUCTION_SERVICE_ACCOUNT_JSON || !process.env.CWS_PUBLISHER_ID) throw Error("Configure protected environment secret CWS_PRODUCTION_SERVICE_ACCOUNT_JSON and variable CWS_PUBLISHER_ID");
+  const token = await tokenFor(process.env.CWS_PRODUCTION_SERVICE_ACCOUNT_JSON);
   const client = makeClient(process.env.CWS_PUBLISHER_ID, token);
   const status = await client.status();
   if (status.itemId !== ITEM) throw Error("Unexpected store item ID");
