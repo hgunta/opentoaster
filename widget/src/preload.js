@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("widget", {
   fitHeight: (h) => ipcRenderer.send("fit-height", h),
   command: (cmd) => ipcRenderer.send("command", cmd),
   contextMenu: () => ipcRenderer.send("context-menu"),
+  browserSetup: () => ipcRenderer.send("browser-setup"),
   dragStart: () => ipcRenderer.send("drag-start"),
   dragMove: () => ipcRenderer.send("drag-move"),
   dragEnd: () => ipcRenderer.send("drag-end"),

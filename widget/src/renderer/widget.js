@@ -158,6 +158,7 @@ function setCollapsed(v) {
   render();
 }
 
+$("#browserSetup").addEventListener("click", () => window.widget.browserSetup());
 $("#collapse").addEventListener("click", () => setCollapsed(true));
 $("#expand").addEventListener("click", () => {
   if (!justDragged) setCollapsed(false);

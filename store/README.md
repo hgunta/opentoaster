@@ -53,6 +53,6 @@ Private by design: everything stays on your computer. The extension only talks t
 Use the same zip, description, privacy URL and images. Edge asks for a 300×300 logo (`assets/logo-300.png`), the 440×280 small promo tile and screenshots.
 
 ## After it's published
-Put the two extension IDs (shown in each dashboard) into `CHROME_EXTENSION_ID` and `EDGE_EXTENSION_ID` at the top of [`widget/build/installer.nsh`](../widget/build/installer.nsh) and release. From then on the widget installer adds the extension to Chrome and Edge, and the browser asks the user to enable it.
+Confirm each public listing URL and extension ID in its dashboard. Update the desktop Browser setup flow and installation guide to link directly to the approved listing. Prefer the standard store install and user approval path; it works without administrator privileges or developer mode and gives automatic browser updates. The optional registry integration in [`widget/build/installer.nsh`](../widget/build/installer.nsh) must be separately verified on clean Chrome/Edge profiles before enabling it; leave the IDs empty until that test passes. Do not use enterprise policy or force-install an extension on ordinary users' machines.
 
 To publish an extension update later, bump `version` in `extension/manifest.json`, release, and upload the new `opentoaster-extension-store.zip` in both dashboards.
