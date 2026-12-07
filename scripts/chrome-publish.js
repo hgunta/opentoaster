@@ -39,7 +39,8 @@ async function jsonRequest(url, options, request = fetch) {
   return res.json();
 }
 async function tokenFor(credentials, request = fetch) {
-  const c = JSON.parse(credentials);
+  let c;
+  try { c = JSON.parse(credentials); } catch { throw Error("Invalid service account JSON key"); }
   if (c.type !== "service_account" || !c.client_email || !c.private_key) throw Error("Expected a service account JSON key");
   const now = Math.floor(Date.now() / 1000);
   const payload = encode({ alg: "RS256", typ: "JWT" }) + "." + encode({ iss: c.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 600 });
@@ -99,7 +100,7 @@ async function main() {
 }
 if (require.main === module) main().catch(err => {
   // Avoid dumping request headers, credentials, or raw Google responses.
-  console.error(err.message);
+  console.error(err instanceof SyntaxError ? "Unexpected JSON response; inspect dashboard" : err.message);
   process.exitCode = 1;
 });
 module.exports = { ITEM, compare, checkSubmission, makeClient, submit };
