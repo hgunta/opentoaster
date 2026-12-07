@@ -133,6 +133,7 @@ function startBridge(onChange) {
 
   return {
     snapshot,
+    browserConnected: () => clients.size > 0,
     desktopWindows(windows) {
       if (applyDesktopWindows(cli, windows)) emit();
     },

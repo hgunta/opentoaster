@@ -26,6 +26,7 @@ header { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12p
 
 #offline { padding: 14px 12px; color: var(--muted); }
 #offline small { color: var(--faint); }
+#offline #browserSetup { margin: 8px 0 0; font-size: 12px; }
 #empty { margin: 0; padding: 14px 12px; color: var(--faint); }
 
 section h2 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted2); }

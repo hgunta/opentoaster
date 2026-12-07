@@ -20,12 +20,21 @@ Two parts:
 
 ## Install
 
-Download the latest files from [Releases](https://github.com/hgunta/opentoaster/releases/latest).
+**[Download Windows installer](https://github.com/hgunta/opentoaster/releases/latest)** · **[Add to Chrome](https://chromewebstore.google.com/detail/opentoaster/gfgimbclndbmkmphbelphclhdaafhgal)**
+
+Install both components once. The widget and store-installed Chrome extension update independently.
 
 ### 1. Widget (once)
-Run `OpenToaster-Setup-<version>.exe`. Windows SmartScreen warns because the app isn't code-signed: **More info → Run anyway**. The installer adds Start menu and desktop shortcuts and an uninstaller (Settings → Apps). The widget starts with Windows and lives in the tray. Uninstalling removes the app, its settings and any terminal-tool hooks it added.
+Run `OpenToaster-Setup-<version>.exe`. Starting with v1.2.6, the installer uses the default per-user installation location and launches the widget automatically, with no installation-directory wizard. Windows may show a SmartScreen warning because the installer is not code-signed; only proceed if you trust the download from this repository. The installer adds Start menu and desktop shortcuts and an uninstaller (Settings → Apps). The widget starts with Windows and lives in the tray. Uninstalling removes the app, its settings and any terminal-tool hooks it added.
 
 ### 2. Extension (once)
+
+**Chrome (recommended):** Open [OpenToaster on the Chrome Web Store](https://chromewebstore.google.com/detail/opentoaster/gfgimbclndbmkmphbelphclhdaafhgal), click **Add to Chrome**, then approve the browser prompt. Keep Chrome open and the widget will connect automatically. In widget v1.2.6 or later, **Browser setup** in the widget or tray menu opens the store listing and reports the current connection status.
+
+If you previously loaded an unpacked copy, remove or disable it in `chrome://extensions` before adding the store version to avoid duplicate tracking. The store version updates automatically when a new extension version is published.
+
+**Manual installation (Edge or development):** If you cannot use the store listing, follow these steps:
+
 1. Unzip `opentoaster-extension.zip` somewhere permanent, e.g. `C:\Tools\opentoaster`.
 2. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
 3. **Load unpacked** → pick the `extension` folder.
@@ -52,7 +61,8 @@ Terminal threads show up as `<project folder> · <your prompt>`. Clicking one ma
 ## Updates
 - **Widget:** updates itself. It checks GitHub Releases at startup and every 6 hours, downloads new versions in the background and asks to restart. Tray → **Check for updates** checks right away. The log is `%APPDATA%\LLM Thread Widget\updater.log` (the settings folder kept its pre-rename name).
 - **Focus diagnostics (Windows):** right-click the widget or tray icon → **Open focus diagnostics**. This local log records only browser type, timestamp and native activation outcome (no chat text, titles or URLs).
-- **Extension:** replace the `extension` folder with the one from the new release's zip, then click the reload icon on the extension in `chrome://extensions`. (Publishing to the Chrome Web Store would make this automatic.)
+- **Chrome Web Store extension:** Chrome updates it automatically when a new version is published to the store. A GitHub release alone does not update the store listing.
+- **Manually installed extension:** replace the `extension` folder with the one from the new release's zip, then click the reload icon in `chrome://extensions` or `edge://extensions`.
 
 ## Releasing a new version
 1. Make the change, then bump `"version"` in `widget/package.json` (e.g. `1.0.1`), and in `extension/manifest.json` if the extension changed.

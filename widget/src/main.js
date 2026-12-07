@@ -9,6 +9,7 @@ const { configureHooks, MARK } = require("./hooks-setup");
 const { watchClaudeDesktop, SCRIPT: DESKTOP_SCRIPT } = require("./claude-desktop");
 const { initUpdater, checkForUpdatesNow } = require("./updater");
 const { clampToWorkArea, resizeAnchored } = require("./window-position");
+const { setupPrompt, setupDestination } = require("./setup");
 
 const FULL_WIDTH = 320;
 const PILL = { width: 80, height: 80 };
@@ -132,6 +133,15 @@ function sendTheme() {
   win.webContents.send("theme", currentTheme());
 }
 
+async function showBrowserSetup() {
+  const { response } = await dialog.showMessageBox(setupPrompt(bridge.browserConnected()));
+  const destination = setupDestination(response);
+  if (destination) {
+    try { await shell.openExternal(destination); }
+    catch { dialog.showErrorBox("OpenToaster", `Open this link in your browser:\n${destination}`); }
+  }
+}
+
 // Shared by the tray icon and right-clicking the widget.
 function menuTemplate() {
   return [
@@ -189,6 +199,7 @@ function menuTemplate() {
       click: () => setupTerminalHooks(false)
     },
     { type: "separator" },
+    { label: "Browser setup", click: showBrowserSetup },
     { label: "Open focus diagnostics", visible: process.platform === "win32", click: openFocusLog },
     { label: `Check for updates (v${app.getVersion()})`, visible: process.platform === "win32", click: checkForUpdatesNow },
     { label: "Quit", click: () => app.quit() }
@@ -211,6 +222,7 @@ function buildTray() {
 }
 
 ipcMain.on("context-menu", showWidgetMenu);
+ipcMain.on("browser-setup", () => { if (bridge) showBrowserSetup(); });
 
 // Dragging is done by hand rather than with -webkit-app-region, because native drag
 // regions on Windows swallow right-clicks.
