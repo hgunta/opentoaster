@@ -35,3 +35,15 @@ test("API uses fixed item, upload endpoint and does not skip review", async () =
   assert.match(calls[1].url,/\/upload\/v2\/publishers\/publisher123\/items\/.+:upload$/);
   assert.deepEqual(JSON.parse(calls[2].options.body),{publishType:"DEFAULT_PUBLISH",skipReview:false,blockOnWarnings:true});
 });
+
+
+test("workflow exports the protected secret under the exact key consumed by the script", () => {
+  const { readFileSync } = require("node:fs");
+  const { resolve } = require("node:path");
+  const workflow = readFileSync(resolve(__dirname, "../.github/workflows/chrome-store.yml"), "utf8");
+  const source = readFileSync(resolve(__dirname, "chrome-publish.js"), "utf8");
+  assert.ok(workflow.includes("environment: chrome-store-production"));
+  assert.ok(workflow.includes("CWS_PRODUCTION_SERVICE_ACCOUNT_JSON: " + "$" + "{{ secrets.CWS_PRODUCTION_SERVICE_ACCOUNT_JSON }}"));
+  assert.ok(source.includes("process.env.CWS_PRODUCTION_SERVICE_ACCOUNT_JSON"));
+  assert.ok(!workflow.includes("CWS_SERVICE_ACCOUNT_JSON:"));
+});
