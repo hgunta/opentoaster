@@ -9,7 +9,7 @@ const { configureHooks, MARK } = require("./hooks-setup");
 const { watchClaudeDesktop, SCRIPT: DESKTOP_SCRIPT } = require("./claude-desktop");
 const { initUpdater, checkForUpdatesNow } = require("./updater");
 const { clampToWorkArea, resizeAnchored } = require("./window-position");
-const { setupPrompt, INSTALL_GUIDE } = require("./setup");
+const { setupPrompt, setupDestination } = require("./setup");
 
 const FULL_WIDTH = 320;
 const PILL = { width: 80, height: 80 };
@@ -135,9 +135,10 @@ function sendTheme() {
 
 async function showBrowserSetup() {
   const { response } = await dialog.showMessageBox(setupPrompt(bridge.browserConnected()));
-  if (response === 0) {
-    try { await shell.openExternal(INSTALL_GUIDE); }
-    catch { dialog.showErrorBox("OpenToaster", `Open this installation guide in your browser:\n${INSTALL_GUIDE}`); }
+  const destination = setupDestination(response);
+  if (destination) {
+    try { await shell.openExternal(destination); }
+    catch { dialog.showErrorBox("OpenToaster", `Open this link in your browser:\n${destination}`); }
   }
 }
 

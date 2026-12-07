@@ -1,26 +1,35 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { INSTALL_GUIDE, setupPrompt } = require("../src/setup");
+const { CHROME_STORE, INSTALL_GUIDE, setupPrompt, setupDestination } = require("../src/setup");
 const pkg = require("../package.json");
 
 test("browser setup distinguishes missing browser from a connected browser", () => {
   const disconnected = setupPrompt(false);
   const connected = setupPrompt(true);
-  assert.equal(disconnected.message, "Connect Chrome or Edge");
+  assert.equal(disconnected.message, "Connect your browser");
   assert.equal(connected.message, "Your browser is connected");
   assert.equal(disconnected.defaultId, 0);
-  assert.equal(connected.defaultId, 1);
+  assert.equal(connected.defaultId, 2);
   for (const prompt of [disconnected, connected]) {
-    assert.deepEqual(prompt.buttons, ["Open installation guide", "Close"]);
-    assert.equal(prompt.cancelId, 1);
+    assert.deepEqual(prompt.buttons, ["Open Chrome Web Store", "Installation guide", "Close"]);
+    assert.equal(prompt.cancelId, 2);
   }
 });
 
-test("setup uses a fixed HTTPS installation guide and a per-user one-click installer", () => {
+test("setup actions open only the fixed store listing or installation guide", () => {
+  assert.equal(CHROME_STORE, "https://chromewebstore.google.com/detail/opentoaster/gfgimbclndbmkmphbelphclhdaafhgal");
+  assert.equal(setupDestination(0), CHROME_STORE);
+  assert.equal(setupDestination(1), INSTALL_GUIDE);
+  for (const response of [2, -1, undefined, "https://example.com"]) {
+    assert.equal(setupDestination(response), null);
+  }
   const guide = new URL(INSTALL_GUIDE);
   assert.equal(guide.origin, "https://github.com");
   assert.equal(guide.pathname, "/hgunta/opentoaster");
   assert.equal(guide.hash, "#2-extension-once");
+});
+
+test("installer uses per-user one-click setup and launches automatically", () => {
   const nsis = pkg.build.nsis;
   assert.equal(nsis.oneClick, true);
   assert.equal(nsis.perMachine, false);
