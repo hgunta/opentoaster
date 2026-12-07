@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="OpenToaster tells you when your AI chats and coding agents finish. Free, open-source Windows widget.">
+<meta name="theme-color" content="#faf7ef">
+<meta property="og:title" content="OpenToaster — Stop babysitting your AI chats">
+<meta property="og:description" content="Start a task. Get back to work. Know when it's ready.">
+<title>OpenToaster — Stop babysitting your AI chats</title>
+<link rel="icon" href="assets/toaster.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="download.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap nav">
+<a class="brand" href="./"><img src="assets/toaster.svg" alt="" width="36" height="36">OpenToaster</a>
+<nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#install">Install</a><a href="https://github.com/hgunta/opentoaster">GitHub ↗</a></nav>
+</header>
+<main id="main">
+<section class="wrap hero">
+<div>
+<p class="eyebrow"><span class="dot"></span> Free &amp; open source · Windows</p>
+<h1>Stop babysitting your <em>AI chats.</em></h1>
+<p class="lead">Start an AI task, get back to work, and know the moment it's ready. All your running and finished chats, in one tiny desktop widget.</p>
+<div class="actions">
+<a class="button primary" data-download href="https://github.com/hgunta/opentoaster/releases/download/v1.2.6/OpenToaster-Setup-1.2.6.exe"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.5 11 3v8H2zm10-1.7L22 1v10H12zM2 12h9v8l-9-1.5zm10 0h10v10l-10-1.8z"/></svg>Download for Windows</a>
+<a class="button secondary" href="https://chromewebstore.google.com/detail/opentoaster/gfgimbclndbmkmphbelphclhdaafhgal"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#4285f4"/><path d="M12 1a11 11 0 0 1 9.5 5.5H12a5.5 5.5 0 0 0-4.8 8.2L3 7.3A11 11 0 0 1 12 1" fill="#ea4335"/><path d="M21.5 6.5A11 11 0 0 1 12 23l5-8.3A5.5 5.5 0 0 0 12 6.5z" fill="#fbbc04"/><path d="M12 23A11 11 0 0 1 3 7.3l4.2 7.4a5.5 5.5 0 0 0 9.5 0z" fill="#34a853"/><circle cx="12" cy="12" r="5.5" fill="#4285f4" stroke="white" stroke-width="1.3"/></svg>Add to Chrome</a>
+</div>
+<p class="note" id="download-note" aria-live="polite">Windows 64-bit · v1.2.6 · Install both once</p>
+</div>
+<figure class="hero-art">
+<div class="widget-crop"><img src="assets/widget.png" width="1280" height="800" alt="OpenToaster showing two running tasks, one orange finished task, and the Eaten section."></div>
+<figcaption><span class="dot"></span> Your AI work at a glance.</figcaption>
+</figure>
+</section>
+<div class="strip"><div class="wrap highlights"><span>Always on top</span><span>Sound when ready</span><span>Light &amp; dark themes</span><span>No account needed</span></div></div>
+<section class="wrap section" id="how">
+<p class="eyebrow">01 / How it works</p><h2>Three states. Zero guesswork.</h2>
+<div class="cards">
+<article><img src="assets/toaster.svg" width="44" height="44" alt=""><h3>Toasting</h3><p>Your AI is still working. Get on with something else.</p></article>
+<article class="ready"><span class="symbol" aria-hidden="true">🍞</span><h3>Ready</h3><p>A reply is finished. Hear the pop and click to jump back to its browser tab.</p></article>
+<article><span class="symbol eaten" aria-hidden="true">✓</span><h3>Eaten</h3><p>You've viewed the result. Keep your queue tidy without losing your place.</p></article>
+</div>
+<div class="feature"><div><p class="eyebrow">Less clutter</p><h2>Big enough to notice. Small enough to ignore.</h2><p>Shrink the widget to a mini toaster while you work. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd> to expand it again.</p></div><img src="assets/mini.png" width="1280" height="800" loading="lazy" alt="Mini toaster with a popped toast and counts for running and finished tasks."></div>
+</section>
+<section class="install section" id="install"><div class="wrap">
+<p class="eyebrow">02 / Get started</p><h2>Ready in three steps.</h2>
+<div class="cards">
+<article><span class="number">1</span><h3>Install the widget</h3><p>Download and run the Windows installer. OpenToaster launches automatically.</p><a data-download href="https://github.com/hgunta/opentoaster/releases/download/v1.2.6/OpenToaster-Setup-1.2.6.exe">Download for Windows ↗</a></article>
+<article><span class="number">2</span><h3>Add the extension</h3><p>Open the Chrome Web Store and approve the OpenToaster extension.</p><a href="https://chromewebstore.google.com/detail/opentoaster/gfgimbclndbmkmphbelphclhdaafhgal">Add to Chrome ↗</a></article>
+<article><span class="number">3</span><h3>Start an AI chat</h3><p>Keep Chrome open. The widget connects automatically and tracks supported chats.</p></article>
+</div>
+<p class="note">Windows SmartScreen may warn because the installer is unsigned. Only install from a source you trust. <a href="https://github.com/hgunta/opentoaster#install">Manual install and troubleshooting.</a></p>
+</div></section>
+<section class="wrap section details">
+<div><p class="eyebrow">03 / Private by design</p><h2>Your work stays yours.</h2><p>The extension connects to your widget on your own computer. No OpenToaster accounts, analytics or cloud service. It does not read the contents of your browser conversations.</p><a href="https://github.com/hgunta/opentoaster/blob/main/PRIVACY.md">Privacy policy ↗</a></div>
+<div class="faq">
+<details open><summary>Which tools are supported?</summary><p>ChatGPT and Gemini web are tested. Claude web, Codex web, Jules and Devin have experimental detection. Claude Desktop on Windows is supported, with optional hooks for Claude Code, Codex and Gemini CLI. <a href="https://github.com/hgunta/opentoaster#readme">Compatibility and limitations.</a></p></details>
+<details><summary>Do I need both downloads?</summary><p>For browser tracking, yes. You need the Windows widget and the extension. Desktop and terminal tracking are optional.</p></details>
+<details><summary>Will it update automatically?</summary><p>Yes. The widget checks GitHub for updates and Chrome updates its store-installed extension when new versions are published.</p></details>
+<details><summary>Is it free?</summary><p>Yes. OpenToaster is open source under the MIT license.</p></details>
+</div>
+</section>
+</main>
+<footer class="wrap footer"><a class="brand" href="./"><img src="assets/toaster.svg" alt="" width="28" height="28">OpenToaster</a><span>Built for people who work with AI.</span><div><a href="https://github.com/hgunta/opentoaster">Source</a><a href="https://github.com/hgunta/opentoaster/issues">Support</a><a href="https://github.com/hgunta/opentoaster/blob/main/PRIVACY.md">Privacy</a></div></footer>
+</body>
+</html>
