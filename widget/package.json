@@ -9,7 +9,9 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis zip --x64 --publish never",
-    "release:win": "electron-builder --win nsis --x64 --publish always"
+    "release:win": "electron-builder --win nsis --x64 --publish always",
+    "dist:mac": "electron-builder --mac --publish never",
+    "release:mac": "electron-builder --mac --publish always"
   },
   "build": {
     "appId": "com.hgunta.llmthreadwidget",
@@ -19,14 +21,28 @@
       "assets/**/*",
       "package.json"
     ],
-    "extraResources": [{ "from": "build/native/foreground-helper.exe", "to": "foreground-helper.exe" }],
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
     "win": {
       "icon": "assets/icon.png",
+      "extraResources": [
+        { "from": "build/native/foreground-helper.exe", "to": "foreground-helper.exe" }
+      ],
       "artifactName": "OpenToaster-${version}-win-x64.${ext}"
+    },
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.productivity",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ],
+      "artifactName": "OpenToaster-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "OpenToaster-${version}-mac-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,

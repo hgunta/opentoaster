@@ -159,6 +159,7 @@ function setCollapsed(v) {
 }
 
 $("#browserSetup").addEventListener("click", () => window.widget.browserSetup());
+$("#collapse").title = `Shrink to a toaster (${window.widget.platform === "darwin" ? "Cmd+Option+T" : "Ctrl+Alt+T"})`;
 $("#collapse").addEventListener("click", () => setCollapsed(true));
 $("#expand").addEventListener("click", () => {
   if (!justDragged) setCollapsed(false);

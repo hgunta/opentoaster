@@ -16,7 +16,7 @@ OUTPUTS = [
     ("extension/icons/icon48.png", 48, FULL),
     ("extension/icons/icon128.png", 128, FULL),
     ("widget/assets/tray.png", 32, TIGHT),
-    ("widget/assets/icon.png", 256, FULL),
+    ("widget/assets/icon.png", 512, FULL),
     ("store/assets/logo-300.png", 300, FULL),
 ]
 RENDER = 1024

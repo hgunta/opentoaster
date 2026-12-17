@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  test-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,5 +22,16 @@ jobs:
       - name: Build and smoke-test native helper
         shell: pwsh
         run: ./widget/build/build-focus-helper.ps1
+      - run: node --check widget/src/main.js
+      - run: node --test widget/test/*.test.js
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sh -n widget/assets/toaster-hook.sh
       - run: node --check widget/src/main.js
       - run: node --test widget/test/*.test.js

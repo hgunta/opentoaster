@@ -64,13 +64,33 @@ test("native helper uses fixed executable and allowlisted args; reports errors",
   assert.equal(await activateBrowser("Chrome", { platform: "win32", run }), "windows-denied-activation");
   assert.equal(await activateBrowser("Edge", { platform: "win32", run }), "windows-denied-activation");
   assert.equal(await activateBrowser("other", { platform: "win32", run }), "unsupported");
-  assert.equal(await activateBrowser("Chrome", { platform: "darwin", run }), "unsupported");
+  assert.equal(await activateBrowser("Chrome", { platform: "linux", run }), "unsupported");
   assert.equal(runs.length, 2);
   assert.match(runs[0].file, /foreground-helper\.exe$/);
   assert.deepEqual(runs[0].args, ["chrome", String(process.pid)]);
   assert.deepEqual(runs[1].args, ["msedge", String(process.pid)]);
   assert.equal(runs[0].options.windowsHide, true);
   assert.equal(runs[0].options.timeout, 2000);
+});
+
+test("macOS click activates Chrome or Edge via /usr/bin/open before focusing the tab", async () => {
+  const runs = [];
+  const run = (file, args, options, callback) => {
+    runs.push({ file, args, options });
+    callback(null);
+  };
+  assert.equal(await activateBrowser("Chrome", { platform: "darwin", run }), "browser-foreground-confirmed");
+  assert.equal(await activateBrowser("Edge", { platform: "darwin", run }), "browser-foreground-confirmed");
+  assert.equal(await activateBrowser("Firefox", { platform: "darwin", run }), "unsupported");
+  assert.equal(runs.length, 2);
+  assert.equal(runs[0].file, "/usr/bin/open");
+  assert.deepEqual(runs[0].args, ["-a", "Google Chrome"]);
+  assert.deepEqual(runs[1].args, ["-a", "Microsoft Edge"]);
+
+  const { handler, calls } = fixture("darwin");
+  const cmd = { type: "focus", clientId: 1, tabId: 3 };
+  await handler(cmd);
+  assert.deepEqual(calls, ["Chrome", cmd]);
 });
 
 test("click acquires widget focus first and logs the measured native outcome", async () => {
