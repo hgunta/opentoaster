@@ -5,7 +5,8 @@ const path = require("path");
 const fs = require("fs");
 const { startBridge } = require("./bridge");
 const { activateBrowser, createCommandHandler } = require("./focus-browser");
-const { configureHooks, MARK } = require("./hooks-setup");
+const { configureHooks, scriptName } = require("./hooks-setup");
+const HOOK_SCRIPT = scriptName();
 const { watchClaudeDesktop, SCRIPT: DESKTOP_SCRIPT } = require("./claude-desktop");
 const { initUpdater, checkForUpdatesNow } = require("./updater");
 const { clampToWorkArea, resizeAnchored } = require("./window-position");
@@ -59,6 +60,7 @@ function createWindow() {
     ...initialBounds,
     frame: false,
     transparent: process.platform !== "linux",
+    hasShadow: process.platform !== "darwin",
     backgroundColor: process.platform === "linux" ? "#17181c" : "#00000000",
     resizable: false,
     alwaysOnTop: true,
@@ -70,7 +72,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, autoplayPolicy: "no-user-gesture-required" }
   });
   win.setAlwaysOnTop(true, "floating");
-  win.setVisibleOnAllWorkspaces(true);
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
   win.webContents.once("did-finish-load", sendTheme);
   win.once("ready-to-show", () => win.showInactive());
@@ -112,8 +114,11 @@ function setDesktopWatch(enable) {
 function setupTerminalHooks(enable) {
   let results;
   try {
-    const script = path.join(app.getPath("userData"), MARK);
-    if (enable) fs.copyFileSync(path.join(__dirname, "..", "assets", MARK), script);
+    const script = path.join(app.getPath("userData"), HOOK_SCRIPT);
+    if (enable) {
+      fs.copyFileSync(path.join(__dirname, "..", "assets", HOOK_SCRIPT), script);
+      if (process.platform !== "win32") fs.chmodSync(script, 0o755);
+    }
     results = configureHooks(script, enable);
   } catch (err) {
     results = [`Failed: ${err.message}`];
@@ -148,7 +153,7 @@ function menuTemplate() {
     { label: "Expand / shrink to toaster", accelerator: TOGGLE_SHORTCUT, click: toggleCollapsed },
     { label: "Show / hide completely", click: toggleWindow },
     {
-      label: "Start with Windows",
+      label: process.platform === "darwin" ? "Start at login" : "Start with Windows",
       type: "checkbox",
       visible: process.platform !== "linux",
       checked: app.getLoginItemSettings().openAtLogin,
@@ -173,7 +178,7 @@ function menuTemplate() {
     {
       label: "Theme",
       submenu: [
-        ["system", "Match Windows"],
+        ["system", process.platform === "darwin" ? "Match macOS" : process.platform === "win32" ? "Match Windows" : "Match system"],
         ["light", "Light"],
         ["dark", "Dark"]
       ].map(([value, label]) => ({
@@ -190,18 +195,18 @@ function menuTemplate() {
     { type: "separator" },
     {
       label: "Connect Claude Code, Codex, Gemini CLI and Cursor",
-      visible: process.platform === "win32",
+      visible: process.platform === "win32" || process.platform === "darwin",
       click: () => setupTerminalHooks(true)
     },
     {
       label: "Disconnect coding tools",
-      visible: process.platform === "win32",
+      visible: process.platform === "win32" || process.platform === "darwin",
       click: () => setupTerminalHooks(false)
     },
     { type: "separator" },
     { label: "Browser setup", click: showBrowserSetup },
-    { label: "Open focus diagnostics", visible: process.platform === "win32", click: openFocusLog },
-    { label: `Check for updates (v${app.getVersion()})`, visible: process.platform === "win32", click: checkForUpdatesNow },
+    { label: "Open focus diagnostics", visible: process.platform === "win32" || process.platform === "darwin", click: openFocusLog },
+    { label: `Check for updates (v${app.getVersion()})`, visible: process.platform === "win32" || process.platform === "darwin", click: checkForUpdatesNow },
     { label: "Quit", click: () => app.quit() }
   ];
 }
@@ -215,10 +220,13 @@ function showWidgetMenu() {
 }
 
 function buildTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "..", "assets", "tray.png")));
+  let icon = nativeImage.createFromPath(path.join(__dirname, "..", "assets", "tray.png"));
+  if (process.platform === "darwin") icon = icon.resize({ width: 18, height: 18 });
+  tray = new Tray(icon);
   tray.setToolTip("OpenToaster");
   refreshTray();
-  tray.on("click", toggleWindow);
+  // On macOS, clicking the menu bar icon opens the context menu natively.
+  if (process.platform !== "darwin") tray.on("click", toggleWindow);
 }
 
 ipcMain.on("context-menu", showWidgetMenu);
@@ -287,7 +295,7 @@ app.setPath("userData", path.join(app.getPath("appData"), "LLM Thread Widget"));
 if (process.argv.includes("--remove-hooks")) {
   // Run by the uninstaller so terminal tools aren't left calling a deleted script.
   try {
-    configureHooks(path.join(app.getPath("userData"), MARK), false);
+    configureHooks(path.join(app.getPath("userData"), HOOK_SCRIPT), false);
   } catch {}
   app.exit(0);
 } else if (!app.requestSingleInstanceLock()) {
@@ -295,6 +303,7 @@ if (process.argv.includes("--remove-hooks")) {
 } else {
   app.on("second-instance", () => win && win.showInactive());
   app.whenReady().then(() => {
+    if (process.platform === "darwin" && app.dock) app.dock.hide();
     loadPrefs();
     if (process.platform === "win32" && !prefs.runKeyMigrated) {
       // Older builds registered the Run key under Electron's default name.
@@ -320,7 +329,7 @@ if (process.argv.includes("--remove-hooks")) {
       dialog.showMessageBox({
         type: "warning",
         title: "OpenToaster",
-        message: "Ctrl+Alt+T is already used by another app.",
+        message: process.platform === "darwin" ? "Cmd+Option+T is already used by another app." : "Ctrl+Alt+T is already used by another app.",
         detail: "Use the Toaster tray menu to expand or shrink the widget."
       });
     }

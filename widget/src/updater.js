@@ -17,7 +17,7 @@ let autoUpdater = null;
 let manualCheck = false;
 
 function initUpdater() {
-  if (!app.isPackaged || process.platform !== "win32") return;
+  if (!app.isPackaged || (process.platform !== "win32" && process.platform !== "darwin")) return;
   ({ autoUpdater } = require("electron-updater"));
   autoUpdater.logger = fileLogger();
   autoUpdater.autoDownload = true;
@@ -51,7 +51,8 @@ function initUpdater() {
 
 function checkForUpdatesNow() {
   if (!autoUpdater) {
-    dialog.showMessageBox({ type: "info", title: "OpenToaster", message: "Updates only work in the installed version.", detail: "Install OpenToaster with OpenToaster-Setup.exe to get automatic updates." });
+    const installer = process.platform === "darwin" ? "OpenToaster .dmg" : "OpenToaster-Setup.exe";
+    dialog.showMessageBox({ type: "info", title: "OpenToaster", message: "Updates only work in the installed version.", detail: `Install OpenToaster with ${installer} to get automatic updates.` });
     return;
   }
   manualCheck = true;

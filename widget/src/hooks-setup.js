@@ -3,21 +3,32 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const MARK = "toaster-hook.ps1";
+const MARK_WIN = "toaster-hook.ps1";
+const MARK_POSIX = "toaster-hook.sh";
+const MARKS = [MARK_WIN, MARK_POSIX];
+const scriptName = (platform = process.platform) => (platform === "win32" ? MARK_WIN : MARK_POSIX);
+const MARK = scriptName();
+
 const TOOLS = [
   {
     name: "Claude Code",
     tool: "claude",
     file: [".claude", "settings.json"],
     events: ["UserPromptSubmit", "Stop", "StopFailure", "SessionEnd"],
-    handler: (command) => ({ type: "command", command, shell: "powershell", async: true, timeout: 10 })
+    handler: (command, platform) =>
+      platform === "win32"
+        ? { type: "command", command, shell: "powershell", async: true, timeout: 10 }
+        : { type: "command", command, async: true, timeout: 10 }
   },
   {
     name: "Codex",
     tool: "codex",
     file: [".codex", "hooks.json"],
     events: ["UserPromptSubmit", "Stop", "Interrupt", "SessionEnd"],
-    handler: (command) => ({ type: "command", command, commandWindows: command, async: true, timeout: 10 })
+    handler: (command, platform) =>
+      platform === "win32"
+        ? { type: "command", command, commandWindows: command, async: true, timeout: 10 }
+        : { type: "command", command, async: true, timeout: 10 }
   },
   {
     name: "Gemini CLI",
@@ -38,12 +49,19 @@ const TOOLS = [
   }
 ];
 
-const hookCommand = (script, tool) =>
-  `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${script}" ${tool}`;
+const hookCommand = (script, tool, platform = process.platform) =>
+  platform === "win32"
+    ? `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${script}" ${tool}`
+    : `sh "${script}" ${tool}`;
 
-const hasToasterHooks = (file) => fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(MARK);
+const isToasterCommand = (cmd) => MARKS.some((m) => String(cmd || "").includes(m));
+const hasToasterHooks = (file) => {
+  if (!fs.existsSync(file)) return false;
+  const content = fs.readFileSync(file, "utf8");
+  return MARKS.some((m) => content.includes(m));
+};
 
-function configureHooks(scriptPath, enable, home = os.homedir()) {
+function configureHooks(scriptPath, enable, home = os.homedir(), platform = process.platform) {
   const results = [];
   for (const t of TOOLS) {
     const file = path.join(home, ...t.file);
@@ -62,14 +80,14 @@ function configureHooks(scriptPath, enable, home = os.homedir()) {
       if (!fs.existsSync(`${file}.toaster-backup`)) fs.copyFileSync(file, `${file}.toaster-backup`);
     }
     const hooks = cfg.hooks || {};
-    const isOurs = (h) => String(h.command || "").includes(MARK);
+    const isOurs = (h) => isToasterCommand(h.command) || isToasterCommand(h.commandWindows);
     for (const ev of t.events) {
       const groups = t.flat
         ? (hooks[ev] || []).filter((h) => !isOurs(h))
         : (hooks[ev] || [])
             .map((g) => ({ ...g, hooks: (g.hooks || []).filter((h) => !isOurs(h)) }))
             .filter((g) => g.hooks.length);
-      const entry = t.handler(hookCommand(scriptPath, t.tool));
+      const entry = t.handler(hookCommand(scriptPath, t.tool, platform), platform);
       if (enable) groups.push(t.flat ? entry : { hooks: [entry] });
       if (groups.length) hooks[ev] = groups;
       else delete hooks[ev];
@@ -82,4 +100,4 @@ function configureHooks(scriptPath, enable, home = os.homedir()) {
   return results;
 }
 
-module.exports = { configureHooks, MARK };
+module.exports = { configureHooks, hookCommand, scriptName, MARK, MARK_WIN, MARK_POSIX };

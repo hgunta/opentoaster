@@ -36,3 +36,12 @@ test("installer uses per-user one-click setup and launches automatically", () =>
   assert.equal(nsis.allowToChangeInstallationDirectory, false);
   assert.equal(nsis.runAfterFinish, true);
 });
+
+test("macOS build config packages dmg and zip for arm64 and x64 without Windows helper", () => {
+  assert.equal(pkg.build.extraResources, undefined);
+  assert.ok(Array.isArray(pkg.build.win.extraResources));
+  assert.equal(pkg.build.mac.category, "public.app-category.productivity");
+  const targets = new Map(pkg.build.mac.target.map((t) => [t.target, t.arch]));
+  assert.deepEqual(targets.get("dmg"), ["arm64", "x64"]);
+  assert.deepEqual(targets.get("zip"), ["arm64", "x64"]);
+});
