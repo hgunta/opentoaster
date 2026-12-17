@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("widget", {
+  platform: process.platform,
   getState: () => ipcRenderer.invoke("get-state"),
   onState: (cb) => ipcRenderer.on("state", (_, s) => cb(s)),
   onTheme: (cb) => ipcRenderer.on("theme", (_, t) => cb(t)),
