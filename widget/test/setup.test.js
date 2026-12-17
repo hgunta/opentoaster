@@ -44,4 +44,6 @@ test("macOS build config packages dmg and zip for arm64 and x64 without Windows 
   const targets = new Map(pkg.build.mac.target.map((t) => [t.target, t.arch]));
   assert.deepEqual(targets.get("dmg"), ["arm64", "x64"]);
   assert.deepEqual(targets.get("zip"), ["arm64", "x64"]);
+  assert.equal(pkg.scripts["dist:mac"], "electron-builder --mac --publish never");
+  assert.equal(pkg.scripts["release:mac"], "electron-builder --mac --publish always");
 });

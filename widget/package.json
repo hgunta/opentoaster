@@ -10,8 +10,8 @@
     "start": "electron .",
     "dist:win": "electron-builder --win nsis zip --x64 --publish never",
     "release:win": "electron-builder --win nsis --x64 --publish always",
-    "dist:mac": "electron-builder --mac dmg zip --publish never",
-    "release:mac": "electron-builder --mac dmg zip --publish always"
+    "dist:mac": "electron-builder --mac --publish never",
+    "release:mac": "electron-builder --mac --publish always"
   },
   "build": {
     "appId": "com.hgunta.llmthreadwidget",
