@@ -1,6 +1,6 @@
 // Local server on 127.0.0.1:47823.
 // - WebSocket: the browser extension streams chat-tab state. Each browser is its own connection.
-// - POST /hook/<tool>: Claude Code, Codex and Gemini CLI hooks report turn start/finish.
+// - POST /hook/<tool>: Claude Code, Codex, Gemini CLI and Cursor hooks report turn start/finish.
 // - desktopWindows(): the Claude Desktop watcher reports which Claude windows are replying.
 const http = require("http");
 const { WebSocketServer } = require("ws");
@@ -11,8 +11,20 @@ const favicon = (domain) => `https://www.google.com/s2/favicons?domain=${domain}
 const CLI_TOOLS = {
   claude: { site: "Claude Code", icon: favicon("claude.ai") },
   codex: { site: "Codex", icon: favicon("chatgpt.com") },
-  gemini: { site: "Gemini CLI", icon: favicon("gemini.google.com") }
+  gemini: { site: "Gemini CLI", icon: favicon("gemini.google.com") },
+  cursor: { site: "Cursor", icon: favicon("cursor.com") }
 };
+// Cursor uses its own event and field names; map them onto the Claude Code shape.
+const CURSOR_EVENTS = { beforeSubmitPrompt: "UserPromptSubmit", stop: "Stop", sessionEnd: "SessionEnd" };
+function normalizeHook(tool, p) {
+  if (tool !== "cursor") return p;
+  return {
+    ...p,
+    session_id: p.conversation_id,
+    hook_event_name: CURSOR_EVENTS[p.hook_event_name] || p.hook_event_name,
+    cwd: p.cwd || (p.workspace_roots || [])[0]
+  };
+}
 const START = new Set(["UserPromptSubmit", "BeforeAgent"]);
 const FINISH = new Set(["Stop", "StopFailure", "AfterAgent", "Interrupt"]);
 const END = new Set(["SessionEnd"]);
@@ -32,8 +44,11 @@ function startBridge(onChange) {
   };
   const emit = () => onChange(snapshot());
 
-  function handleHook(tool, p) {
+  function handleHook(tool, payload) {
     const meta = CLI_TOOLS[tool];
+    // Cursor can also run Claude Code's hooks; its own Cursor hook already reports that turn.
+    if (tool === "claude" && payload?.cursor_version) return;
+    const p = payload && normalizeHook(tool, payload);
     if (!meta || !p || !p.session_id) return;
     const id = `${tool}:${p.session_id}`;
     const ev = p.hook_event_name;

@@ -10,6 +10,7 @@ Know when your AI chats and coding agents are done, without babysitting them.
 | Jules (jules.google.com), Devin (app.devin.ai) | Extension | Best-guess detection, unverified |
 | Claude Desktop (regular chats, Windows) | Widget watches the app's Stop response button via Windows UI Automation (tray: **Watch Claude Desktop chats**) | Tested with a real Claude Desktop chat on Windows |
 | Claude Code CLI, Codex CLI, Gemini CLI | Their hook settings, added by the widget | Hook setup and script tested on Windows; not yet with the real CLIs |
+| Cursor (desktop app agent chats) | `~/.cursor/hooks.json`, added by the widget | Hook setup tested; not yet with the real app |
 
 Two parts:
 
@@ -41,7 +42,7 @@ If you previously loaded an unpacked copy, remove or disable it in `chrome://ext
 4. Reload chat tabs that were already open. The extension finds the widget on its own.
 
 ### 3. Terminal tools (optional)
-Right-click the OpenToaster tray icon → **Connect Claude Code, Codex and Gemini CLI**. This adds hooks to `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/settings.json` (only for tools that are installed; the original file is saved next to it as `*.toaster-backup`). Start a new session in each tool afterwards. Codex asks you to trust new hooks once: run `/hooks` and trust the Toaster entries. **Disconnect terminal tools** removes them again.
+Right-click the OpenToaster tray icon → **Connect Claude Code, Codex, Gemini CLI and Cursor**. This adds hooks to `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/settings.json` and `~/.cursor/hooks.json` (only for tools that are installed; the original file is saved next to it as `*.toaster-backup`). Start a new session in each tool (restart Cursor) afterwards. Codex asks you to trust new hooks once: run `/hooks` and trust the Toaster entries. **Disconnect coding tools** removes them again.
 
 Terminal threads show up as `<project folder> · <your prompt>`. Clicking one marks it read (the widget can't bring a terminal window to the front). If you interrupt Claude Code with Esc, its thread stays in Toasting until your next prompt.
 
