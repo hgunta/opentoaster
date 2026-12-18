@@ -65,6 +65,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // `reviving` lasts only until the reloaded page reports; `revivedAt` is the reload cooldown for the whole task.
     if (msg.type !== "hello" && msg.type !== "update") delete t.reviving;
     if (t.status !== "generating") delete t.revivedAt;
+    // Keep Chrome Memory Saver from discarding an active Toasting tab; restore once it finishes.
+    if (prev?.status !== t.status && (prev?.status === "generating" || t.status === "generating")) {
+      chrome.tabs.update?.(tab.id, { autoDiscardable: t.status !== "generating" })?.catch?.(() => {});
+    }
     threads[tab.id] = t;
   });
 });
@@ -115,19 +119,49 @@ chrome.tabs.onRemoved.addListener((tabId) =>
   })
 );
 
-// Chrome can unload (discard) or freeze a background tab, which stops content.js before it reports "finished".
-// Reload such Toasting tabs so the page reports its real state; content.js sends "settled" if it's no longer working.
+// Chrome can unload (discard), freeze, or intensively throttle a background tab, stopping content.js from reporting "finished".
+// Probe Toasting tabs on each alarm to wake throttled scripts, and reload discarded/frozen/unresponsive tabs so they settle.
 const REVIVE_INTERVAL_MS = 5 * 60 * 1000;
+const PROBE_TIMEOUT_MS = 2000;
+
+function probeTab(tabId) {
+  if (typeof chrome.tabs.sendMessage !== "function") return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), PROBE_TIMEOUT_MS);
+    Promise.resolve(chrome.tabs.sendMessage(tabId, { type: "probe" }))
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(Boolean(res?.ok));
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(false);
+      });
+  });
+}
 
 function reviveStuckTabs() {
   return withThreads(async (threads) => {
     for (const t of Object.values(threads)) {
-      if (t.status !== "generating" || Date.now() - (t.revivedAt || 0) < REVIVE_INTERVAL_MS) continue;
+      if (t.status !== "generating") continue;
       const tab = await chrome.tabs.get(t.tabId).catch(() => null);
-      // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
-      if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
+      // Gone, or the user navigated the tab to a site we don't track (Chrome hides tab.url outside host_permissions).
+      const currentUrl = tab?.url || tab?.pendingUrl;
+      if (!tab || !currentUrl || new URL(currentUrl).origin !== new URL(t.url).origin) {
+        if (tab) chrome.tabs.update?.(t.tabId, { autoDiscardable: true })?.catch?.(() => {});
         delete threads[t.tabId];
-      } else if (tab.discarded || tab.frozen) {
+        continue;
+      }
+      const canReload = Date.now() - (t.revivedAt || 0) >= REVIVE_INTERVAL_MS;
+      if (tab.discarded || tab.frozen) {
+        if (canReload) {
+          Object.assign(t, { revivedAt: Date.now(), reviving: true });
+          chrome.tabs.reload(t.tabId).catch(() => {});
+        }
+        continue;
+      }
+      const alive = await probeTab(t.tabId);
+      if (!alive && canReload) {
         Object.assign(t, { revivedAt: Date.now(), reviving: true });
         chrome.tabs.reload(t.tabId).catch(() => {});
       }

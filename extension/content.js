@@ -89,7 +89,13 @@
     placeCaretAtEnd(el);
   }
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === "probe") {
+      tick();
+      if (idleSince != null) setTimeout(tick, FINISH_DEBOUNCE_MS + 50);
+      sendResponse({ ok: true, generating });
+      return;
+    }
     if (msg?.type !== "focusComposer") return;
     focusComposer();
     // The window may not have OS focus yet; refocus once it does in case the page moved focus on activation.
