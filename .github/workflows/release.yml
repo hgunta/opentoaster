@@ -64,4 +64,15 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CSC_LINK != '' && 'true' || 'false' }}
         run: |
           npm ci
-          npm run release:mac
+          if [ -n "$CSC_LINK" ]; then
+            npm run release:mac
+          else
+            npx --no-install electron-builder --mac dir --arm64 --x64 --publish never
+            codesign --force --deep --sign - dist/mac-arm64/OpenToaster.app
+            codesign --verify --deep --strict dist/mac-arm64/OpenToaster.app
+            codesign --force --deep --sign - dist/mac/OpenToaster.app
+            codesign --verify --deep --strict dist/mac/OpenToaster.app
+            npx --no-install electron-builder --mac dmg zip --arm64 --prepackaged dist/mac-arm64/OpenToaster.app --publish never
+            npx --no-install electron-builder --mac dmg zip --x64 --prepackaged dist/mac/OpenToaster.app --publish never
+            gh release upload "${{ github.ref_name }}" dist/OpenToaster-*-mac-*.dmg dist/OpenToaster-*-mac-*.zip --clobber
+          fi
