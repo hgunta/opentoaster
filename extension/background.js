@@ -145,8 +145,9 @@ function reviveStuckTabs() {
     for (const t of Object.values(threads)) {
       if (t.status !== "generating") continue;
       const tab = await chrome.tabs.get(t.tabId).catch(() => null);
-      // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
-      if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
+      // Gone, or the user navigated the tab to a site we don't track (Chrome hides tab.url outside host_permissions).
+      const currentUrl = tab?.url || tab?.pendingUrl;
+      if (!tab || !currentUrl || new URL(currentUrl).origin !== new URL(t.url).origin) {
         if (tab) chrome.tabs.update?.(t.tabId, { autoDiscardable: true })?.catch?.(() => {});
         delete threads[t.tabId];
         continue;

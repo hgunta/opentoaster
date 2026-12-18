@@ -22,7 +22,7 @@ function loadBackground(tab, { onSendMessage } = {}) {
     tabs: {
       get: async (id) => {
         if (id !== tab.id || tab.closed) throw new Error("No tab with id");
-        return { ...tab };
+        return { url: "https://app.devin.ai/x", ...tab };
       },
       update: async (id, patch) => {
         updates.push({ id, ...patch });
@@ -121,6 +121,23 @@ test("a Toasting row whose tab moved to another site is dropped, not reloaded", 
   await bg.alarm();
   assert.deepEqual(bg.reloads, []);
   assert.equal(bg.threads()[7], undefined);
+});
+
+test("a Toasting tab whose URL is hidden (navigated outside host_permissions) is dropped, not reloaded", async () => {
+  const tab = { id: 7, url: undefined };
+  const bg = loadBackground(tab, {
+    onSendMessage: async () => {
+      throw new Error("Receiving end does not exist");
+    }
+  });
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.reloads, []);
+  assert.equal(bg.threads()[7], undefined);
+  assert.deepEqual(bg.updates, [
+    { id: 7, autoDiscardable: false },
+    { id: 7, autoDiscardable: true }
+  ]);
 });
 
 test("a Toasting row whose tab is gone is dropped", async () => {
