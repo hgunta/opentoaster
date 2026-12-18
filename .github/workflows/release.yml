@@ -3,12 +3,19 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach macOS assets to (e.g. v1.3.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   windows:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     defaults:
       run:
@@ -44,9 +51,12 @@ jobs:
 
   macos:
     needs: windows
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.windows.result == 'success')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -56,6 +66,7 @@ jobs:
         working-directory: widget
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -65,8 +76,16 @@ jobs:
         run: |
           npm ci
           if [ -n "$CSC_LINK" ]; then
-            npm run release:mac
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              npm run dist:mac
+              assets=(dist/OpenToaster-*-mac-*.dmg dist/OpenToaster-*-mac-*.zip)
+              [ -f dist/latest-mac.yml ] && assets+=(dist/latest-mac.yml)
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            else
+              npm run release:mac
+            fi
           else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             npx --no-install electron-builder --mac dir --arm64 --x64 --publish never
             codesign --force --deep --sign - dist/mac-arm64/OpenToaster.app
             codesign --verify --deep --strict dist/mac-arm64/OpenToaster.app
@@ -74,5 +93,5 @@ jobs:
             codesign --verify --deep --strict dist/mac/OpenToaster.app
             npx --no-install electron-builder --mac dmg zip --arm64 --prepackaged dist/mac-arm64/OpenToaster.app --publish never
             npx --no-install electron-builder --mac dmg zip --x64 --prepackaged dist/mac/OpenToaster.app --publish never
-            gh release upload "${{ github.ref_name }}" dist/OpenToaster-*-mac-*.dmg dist/OpenToaster-*-mac-*.zip --clobber
+            gh release upload "$RELEASE_TAG" dist/OpenToaster-*-mac-*.dmg dist/OpenToaster-*-mac-*.zip --clobber
           fi
