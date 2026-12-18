@@ -24,13 +24,19 @@ jobs:
         run: |
           sh -n widget/assets/toaster-hook.sh
           node --test widget/test/*.test.js
-      - name: Build macOS DMG without publishing
+      - name: Build and ad-hoc sign macOS DMGs without publishing
         working-directory: widget
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           npm ci
-          npm run dist:mac
+          npx --no-install electron-builder --mac dir --arm64 --x64 --publish never
+          codesign --force --deep --sign - dist/mac-arm64/OpenToaster.app
+          codesign --verify --deep --strict dist/mac-arm64/OpenToaster.app
+          codesign --force --deep --sign - dist/mac/OpenToaster.app
+          codesign --verify --deep --strict dist/mac/OpenToaster.app
+          npx --no-install electron-builder --mac dmg --arm64 --prepackaged dist/mac-arm64/OpenToaster.app --publish never
+          npx --no-install electron-builder --mac dmg --x64 --prepackaged dist/mac/OpenToaster.app --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: OpenToaster-macOS-test-dmg
