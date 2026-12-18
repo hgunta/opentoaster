@@ -76,7 +76,14 @@ jobs:
         run: |
           npm ci
           if [ -n "$CSC_LINK" ]; then
-            npm run release:mac
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              npm run dist:mac
+              assets=(dist/OpenToaster-*-mac-*.dmg dist/OpenToaster-*-mac-*.zip)
+              [ -f dist/latest-mac.yml ] && assets+=(dist/latest-mac.yml)
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            else
+              npm run release:mac
+            fi
           else
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             npx --no-install electron-builder --mac dir --arm64 --x64 --publish never
