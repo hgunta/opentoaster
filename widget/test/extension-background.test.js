@@ -11,9 +11,11 @@ const listener = () => {
 };
 
 // Runs background.js against a fake chrome API with one Chat tab, id 7.
-function loadBackground(tab) {
+function loadBackground(tab, { onSendMessage } = {}) {
   let stored = {};
   const reloads = [];
+  const updates = [];
+  const probes = [];
   const chrome = {
     storage: { session: { get: async () => structuredClone(stored), set: async (v) => (stored = structuredClone(v)) } },
     runtime: { onMessage: listener(), onStartup: listener(), onInstalled: listener() },
@@ -21,6 +23,15 @@ function loadBackground(tab) {
       get: async (id) => {
         if (id !== tab.id || tab.closed) throw new Error("No tab with id");
         return { ...tab };
+      },
+      update: async (id, patch) => {
+        updates.push({ id, ...patch });
+        return { ...tab, ...patch };
+      },
+      sendMessage: async (id, msg) => {
+        if (msg?.type === "probe") probes.push(id);
+        if (onSendMessage) return onSendMessage(id, msg);
+        return { ok: true, generating: true };
       },
       reload: async (id) => reloads.push(id),
       onActivated: listener(),
@@ -36,11 +47,13 @@ function loadBackground(tab) {
     readyState = 3;
   }
   vm.runInNewContext(SOURCE, {
-    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, structuredClone, URL
+    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, setTimeout, clearTimeout, structuredClone, URL
   });
   const settle = () => new Promise((r) => setTimeout(r, 20));
   return {
     reloads,
+    updates,
+    probes,
     threads: () => stored.threads || {},
     send: async (type) => {
       chrome.runtime.onMessage.fire({ type, site: "Devin", title: "Session", url: "https://app.devin.ai/x" }, { tab: { id: 7, active: false, windowId: 1 } }, () => {});
@@ -117,4 +130,34 @@ test("a Toasting row whose tab is gone is dropped", async () => {
   tab.closed = true;
   await bg.alarm();
   assert.equal(bg.threads()[7], undefined);
+});
+
+test("Toasting tabs disable autoDiscardable while working and restore it when finished", async () => {
+  const bg = loadBackground({ id: 7 });
+  await bg.send("started");
+  assert.deepEqual(bg.updates, [{ id: 7, autoDiscardable: false }]);
+  await bg.send("finished");
+  assert.deepEqual(bg.updates, [
+    { id: 7, autoDiscardable: false },
+    { id: 7, autoDiscardable: true }
+  ]);
+});
+
+test("a live background tab is probed on alarm; an unresponsive tab is reloaded even if not marked frozen", async () => {
+  let failProbe = false;
+  const bg = loadBackground({ id: 7 }, {
+    onSendMessage: async () => {
+      if (failProbe) throw new Error("Receiving end does not exist");
+      return { ok: true, generating: true };
+    }
+  });
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.probes, [7]);
+  assert.deepEqual(bg.reloads, []);
+
+  failProbe = true;
+  await bg.alarm();
+  assert.deepEqual(bg.probes, [7, 7]);
+  assert.deepEqual(bg.reloads, [7]);
 });
