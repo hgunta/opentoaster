@@ -15,7 +15,10 @@ html, body { margin: 0; background: transparent; font: 13px/1.35 "Segoe UI", sys
 header, #pill { cursor: grab; }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
 
-#card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+#card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; max-height: 560px; }
+/* The lists scroll under a fixed header, so cycling to a far-down chat never hides the controls. */
+#card[hidden] { display: none; }
+#lists { overflow-y: auto; min-height: 0; scrollbar-width: thin; }
 header { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; background: var(--bg2); border-bottom: 1px solid var(--line); }
 .logo { width: 18px; height: 18px; background: url("../../assets/tray.png") center / contain no-repeat; }
 #sound.off { color: var(--faint); }

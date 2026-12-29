@@ -8,6 +8,7 @@ let lastSeen = new Map();
 const justPopped = new Set();
 const cycle = Cycle.createCycle();
 let cycleTimer;
+let hideAutoOpen = null; // the highlighted Eaten chat whose auto-opened section the user closed
 
 const BREAD = "M7 29Q6 29 6 28V15C2 14 2.5 5 10 5C12.5 3 19.5 3 22 5C29.5 5 30 14 26 15V28Q26 29 25 29Z";
 const INNER = `transform="translate(16 17) scale(.76) translate(-16 -17)"`;
@@ -142,7 +143,7 @@ function render() {
   fill($("#new"), g.fresh, "new", now);
   fill($("#read"), g.read, "read", now);
   const cur = cycle.current(now);
-  $("#read").classList.toggle("open", readOpen || g.read.some((t) => t.key === cur));
+  $("#read").classList.toggle("open", readOpen || (cur !== hideAutoOpen && g.read.some((t) => t.key === cur)));
   $("#empty").hidden = !state.connected || g.running.length + g.fresh.length + g.read.length > 0;
   const parts = [];
   if (g.running.length) parts.push(`${g.running.length} toasting`);
@@ -216,7 +217,10 @@ window.addEventListener("contextmenu", (e) => {
   window.widget.contextMenu();
 });
 $("#toggleRead").addEventListener("click", () => {
-  readOpen = !readOpen;
+  // Flip what is shown, which can differ from readOpen while cycling has opened the section.
+  const shown = $("#read").classList.contains("open");
+  readOpen = !shown;
+  if (shown) hideAutoOpen = cycle.current(Date.now());
   localStorage.setItem("readOpen", readOpen ? "1" : "0");
   render();
 });
