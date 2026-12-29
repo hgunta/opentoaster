@@ -115,24 +115,56 @@ chrome.tabs.onRemoved.addListener((tabId) =>
   })
 );
 
-// Chrome can unload (discard) or freeze a background tab, which stops content.js before it reports "finished".
-// Reload such Toasting tabs so the page reports its real state; content.js sends "settled" if it's no longer working.
+// Chrome can throttle, freeze, or discard a background/occluded tab, stopping content.js before it reports "finished".
+// Probing via sendMessage wakes throttled tabs without reloading; if a tab is discarded, frozen, or unresponsive,
+// reload it so the page reports its real state (content.js sends "settled" if it's no longer working).
 const REVIVE_INTERVAL_MS = 5 * 60 * 1000;
+const PROBE_INTERVAL_MS = 10 * 1000;
+const PROBE_TIMEOUT_MS = 2000;
 
-function reviveStuckTabs() {
-  return withThreads(async (threads) => {
-    for (const t of Object.values(threads)) {
-      if (t.status !== "generating" || Date.now() - (t.revivedAt || 0) < REVIVE_INTERVAL_MS) continue;
-      const tab = await chrome.tabs.get(t.tabId).catch(() => null);
-      // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
-      if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
-        delete threads[t.tabId];
-      } else if (tab.discarded || tab.frozen) {
-        Object.assign(t, { revivedAt: Date.now(), reviving: true });
-        chrome.tabs.reload(t.tabId).catch(() => {});
-      }
-    }
+function probeTab(tabId) {
+  if (typeof chrome.tabs.sendMessage !== "function") return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), PROBE_TIMEOUT_MS);
+    Promise.resolve(chrome.tabs.sendMessage(tabId, { type: "probe" }))
+      .then((res) => finish(Boolean(res?.ok)))
+      .catch(() => finish(false));
   });
+}
+
+function reviveTab(tabId) {
+  return withThreads((threads) => {
+    const t = threads[tabId];
+    if (!t || t.status !== "generating" || Date.now() - (t.revivedAt || 0) < REVIVE_INTERVAL_MS) return;
+    Object.assign(t, { revivedAt: Date.now(), reviving: true });
+    chrome.tabs.reload(tabId).catch(() => {});
+  });
+}
+
+async function reviveStuckTabs() {
+  const { threads = {} } = await chrome.storage.session.get("threads");
+  const generating = Object.values(threads).filter((t) => t.status === "generating");
+  await Promise.all(generating.map(async (t) => {
+    const tab = await chrome.tabs.get(t.tabId).catch(() => null);
+    // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
+    if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
+      await withThreads((cur) => { delete cur[t.tabId]; });
+      return;
+    }
+    if (tab.discarded || tab.frozen) {
+      await reviveTab(t.tabId);
+      return;
+    }
+    if (tab.status === "loading") return;
+    if (!(await probeTab(t.tabId))) await reviveTab(t.tabId);
+  }));
 }
 
 chrome.runtime.onStartup.addListener(() => chrome.storage.session.set({ threads: {} }));
@@ -152,6 +184,7 @@ const WIDGET_URL = "ws://127.0.0.1:47823";
 const BROWSER = /Edg\//.test(navigator.userAgent) ? "Edge" : "Chrome";
 let widget = null;
 let widgetPing = null;
+let probeTimer = null;
 
 function pushToWidget(threads) {
   if (widget?.readyState !== WebSocket.OPEN) return;
@@ -175,6 +208,7 @@ function connectWidget() {
     pushToWidget(threads);
     // Regular traffic keeps the service worker alive while the widget is connected.
     widgetPing = setInterval(() => widget?.readyState === WebSocket.OPEN && widget.send('{"type":"ping"}'), 20000);
+    probeTimer = setInterval(reviveStuckTabs, PROBE_INTERVAL_MS);
   };
   widget.onmessage = (e) => {
     let cmd;
@@ -190,6 +224,7 @@ function connectWidget() {
   };
   widget.onclose = () => {
     clearInterval(widgetPing);
+    clearInterval(probeTimer);
     widget = null;
   };
   widget.onerror = () => {};

@@ -89,7 +89,12 @@
     placeCaretAtEnd(el);
   }
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === "probe") {
+      tick();
+      sendResponse({ ok: true, generating });
+      return;
+    }
     if (msg?.type !== "focusComposer") return;
     focusComposer();
     // The window may not have OS focus yet; refocus once it does in case the page moved focus on activation.
@@ -133,6 +138,7 @@
       // Extension was reloaded or removed; stop polling in this orphaned script.
       alive = false;
       clearInterval(timer);
+      observer.disconnect();
     }
   }
 
@@ -161,6 +167,26 @@
       lastTitle = document.title;
       send("update");
     }
+  }
+
+  // Background/occluded tabs throttle setInterval to once per minute; observe DOM changes while
+  // generating so idleSince is stamped as soon as the Stop button disappears.
+  let mutationPending = false;
+  const observer = new MutationObserver(() => {
+    if (!alive || !generating || mutationPending) return;
+    mutationPending = true;
+    queueMicrotask(() => {
+      mutationPending = false;
+      if (alive && generating) tick();
+    });
+  });
+  if (document.documentElement) {
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-label", "title", "data-testid", "data-is-streaming", "class", "style", "hidden"]
+    });
   }
 
   send("hello");

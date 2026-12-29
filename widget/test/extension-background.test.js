@@ -11,9 +11,10 @@ const listener = () => {
 };
 
 // Runs background.js against a fake chrome API with one Chat tab, id 7.
-function loadBackground(tab) {
+function loadBackground(tab, { onProbe = async () => ({ ok: true }) } = {}) {
   let stored = {};
   const reloads = [];
+  const probes = [];
   const chrome = {
     storage: { session: { get: async () => structuredClone(stored), set: async (v) => (stored = structuredClone(v)) } },
     runtime: { onMessage: listener(), onStartup: listener(), onInstalled: listener() },
@@ -23,6 +24,12 @@ function loadBackground(tab) {
         return { ...tab };
       },
       reload: async (id) => reloads.push(id),
+      sendMessage: async (id, msg) => {
+        if (msg?.type === "probe") {
+          probes.push(id);
+          return onProbe(id, msg);
+        }
+      },
       onActivated: listener(),
       onUpdated: listener(),
       onReplaced: listener(),
@@ -36,11 +43,12 @@ function loadBackground(tab) {
     readyState = 3;
   }
   vm.runInNewContext(SOURCE, {
-    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, structuredClone, URL
+    chrome, WebSocket, navigator: { userAgent: "Chrome" }, console, setInterval, clearInterval, setTimeout, clearTimeout, structuredClone, URL
   });
   const settle = () => new Promise((r) => setTimeout(r, 20));
   return {
     reloads,
+    probes,
     threads: () => stored.threads || {},
     send: async (type) => {
       chrome.runtime.onMessage.fire({ type, site: "Devin", title: "Session", url: "https://app.devin.ai/x" }, { tab: { id: 7, active: false, windowId: 1 } }, () => {});
@@ -117,4 +125,29 @@ test("a Toasting row whose tab is gone is dropped", async () => {
   tab.closed = true;
   await bg.alarm();
   assert.equal(bg.threads()[7], undefined);
+});
+
+test("a live Toasting tab is probed without reloading", async () => {
+  const tab = { id: 7, status: "complete" };
+  const bg = loadBackground(tab);
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.probes, [7]);
+  assert.deepEqual(bg.reloads, []);
+});
+
+test("an unresponsive Toasting tab is reloaded once its probe fails, unless still loading", async () => {
+  const tab = { id: 7, status: "loading" };
+  const bg = loadBackground(tab, { onProbe: async () => { throw new Error("No receiver"); } });
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.probes, []);
+  assert.deepEqual(bg.reloads, []);
+
+  tab.status = "complete";
+  await bg.alarm();
+  assert.deepEqual(bg.probes, [7]);
+  assert.deepEqual(bg.reloads, [7]);
+  await bg.alarm();
+  assert.deepEqual(bg.reloads, [7], "respects reload cooldown after unresponsive revive");
 });
