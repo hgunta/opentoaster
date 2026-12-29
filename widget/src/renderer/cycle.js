@@ -1,4 +1,4 @@
-// Ctrl+Alt+R / Cmd+Option+R: step a highlight through the finished chats (Ready, then Eaten).
+// Ctrl+Alt+R / Ctrl+Cmd+R: step a highlight through the finished chats (Ready, then Eaten).
 // While the user keeps pressing, the list keeps the order it had at the first press, so the
 // highlighted chat doesn't jump to another section when opening it marks it as eaten.
 (function (root) {

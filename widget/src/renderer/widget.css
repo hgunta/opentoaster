@@ -118,7 +118,7 @@ li.pop .ico { animation: popup .9s cubic-bezier(.3,1.6,.5,1); }
 .badge.running { left: -4px; background: var(--silver); color: var(--silvertext); }
 .badge.ready { right: -4px; background: #ffa733; color: #2a1a08; }
 
-/* Highlight box for Ctrl+Alt+R / Cmd+Option+R cycling. */
+/* Highlight box for Ctrl+Alt+R / Ctrl+Cmd+R cycling. */
 li.cur, #new li.cur { box-shadow: inset 0 0 0 2px var(--strong); }
 #new li.cur { box-shadow: inset 0 0 0 2px #fff; }
 #read li.cur { opacity: 1; }

@@ -1,7 +1,8 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog, globalShortcut, nativeTheme, shell } = require("electron");
 
-const TOGGLE_SHORTCUT = "CommandOrControl+Alt+T";
-const CYCLE_SHORTCUT = "CommandOrControl+Alt+R";
+const SHORTCUT_MOD = process.platform === "darwin" ? "Control+Command" : "Control+Alt";
+const TOGGLE_SHORTCUT = `${SHORTCUT_MOD}+T`;
+const CYCLE_SHORTCUT = `${SHORTCUT_MOD}+R`;
 const path = require("path");
 const fs = require("fs");
 const { startBridge } = require("./bridge");
@@ -335,8 +336,8 @@ if (process.argv.includes("--remove-hooks")) {
     setDesktopWatch(prefs.watchClaudeDesktop !== false);
     const mac = process.platform === "darwin";
     const shortcuts = [
-      [TOGGLE_SHORTCUT, toggleCollapsed, mac ? "Cmd+Option+T" : "Ctrl+Alt+T", "expand or shrink the widget"],
-      [CYCLE_SHORTCUT, cycleChats, mac ? "Cmd+Option+R" : "Ctrl+Alt+R", "cycle through finished chats"]
+      [TOGGLE_SHORTCUT, toggleCollapsed, mac ? "Ctrl+Cmd+T" : "Ctrl+Alt+T", "expand or shrink the widget"],
+      [CYCLE_SHORTCUT, cycleChats, mac ? "Ctrl+Cmd+R" : "Ctrl+Alt+R", "cycle through finished chats"]
     ];
     const taken = shortcuts.filter(([accel, fn]) => !globalShortcut.register(accel, fn));
     if (taken.length) {

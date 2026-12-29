@@ -164,7 +164,7 @@ function setCollapsed(v) {
 }
 
 $("#browserSetup").addEventListener("click", () => window.widget.browserSetup());
-$("#collapse").title = `Shrink to a toaster (${window.widget.platform === "darwin" ? "Cmd+Option+T" : "Ctrl+Alt+T"})`;
+$("#collapse").title = `Shrink to a toaster (${window.widget.platform === "darwin" ? "Ctrl+Cmd+T" : "Ctrl+Alt+T"})`;
 $("#collapse").addEventListener("click", () => setCollapsed(true));
 $("#expand").addEventListener("click", () => {
   if (!justDragged) setCollapsed(false);
@@ -199,7 +199,7 @@ for (const handle of [$("header"), $("#pill")]) {
 }
 window.widget.onCollapse(setCollapsed);
 
-// Ctrl+Alt+R / Cmd+Option+R: move the highlight to the next finished chat and open it.
+// Ctrl+Alt+R / Ctrl+Cmd+R: move the highlight to the next finished chat and open it.
 window.widget.onCycle(() => {
   hideAutoOpen = null; // a new press may reopen Eaten, even for the same chat
   if (collapsed) setCollapsed(false);
