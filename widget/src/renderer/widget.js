@@ -201,6 +201,7 @@ window.widget.onCollapse(setCollapsed);
 
 // Ctrl+Alt+R / Cmd+Option+R: move the highlight to the next finished chat and open it.
 window.widget.onCycle(() => {
+  hideAutoOpen = null; // a new press may reopen Eaten, even for the same chat
   if (collapsed) setCollapsed(false);
   const now = Date.now();
   const key = cycle.next(groups(), now);
