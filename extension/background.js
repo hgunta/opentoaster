@@ -153,8 +153,9 @@ async function reviveStuckTabs() {
   const generating = Object.values(threads).filter((t) => t.status === "generating");
   await Promise.all(generating.map(async (t) => {
     const tab = await chrome.tabs.get(t.tabId).catch(() => null);
-    // Gone, or the user navigated the tab to a site we don't track: the row can never finish.
-    if (!tab || new URL(tab.url || tab.pendingUrl || t.url).origin !== new URL(t.url).origin) {
+    // Gone, or the user navigated the tab to a site we don't track (Chrome omits url/pendingUrl outside host_permissions).
+    const tabUrl = tab?.url || tab?.pendingUrl;
+    if (!tab || !tabUrl || new URL(tabUrl).origin !== new URL(t.url).origin) {
       await withThreads((cur) => { delete cur[t.tabId]; });
       return;
     }

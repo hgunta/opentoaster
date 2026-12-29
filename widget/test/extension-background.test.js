@@ -21,7 +21,7 @@ function loadBackground(tab, { onProbe = async () => ({ ok: true }) } = {}) {
     tabs: {
       get: async (id) => {
         if (id !== tab.id || tab.closed) throw new Error("No tab with id");
-        return { ...tab };
+        return { url: "https://app.devin.ai/x", ...tab };
       },
       reload: async (id) => reloads.push(id),
       sendMessage: async (id, msg) => {
@@ -114,6 +114,16 @@ test("a Toasting row whose tab moved to another site is dropped, not reloaded", 
   const bg = loadBackground(tab);
   await bg.send("started");
   await bg.alarm();
+  assert.deepEqual(bg.reloads, []);
+  assert.equal(bg.threads()[7], undefined);
+});
+
+test("a Toasting tab whose URL Chrome hides (outside host permissions) is dropped, not probed or reloaded", async () => {
+  const tab = { id: 7, url: undefined, status: "complete" };
+  const bg = loadBackground(tab, { onProbe: async () => { throw new Error("No receiver"); } });
+  await bg.send("started");
+  await bg.alarm();
+  assert.deepEqual(bg.probes, []);
   assert.deepEqual(bg.reloads, []);
   assert.equal(bg.threads()[7], undefined);
 });
