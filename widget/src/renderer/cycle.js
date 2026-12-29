@@ -16,17 +16,22 @@
     // Returns the key of the chat to open, or null when there is nothing finished.
     function next(g, now) {
       const live = new Set([...g.fresh, ...g.read].map((t) => t.key));
-      if (!active(now)) {
+      if (!active(now) || !order.some((k) => live.has(k))) {
         frozen = keysOf(g);
         order = [...frozen.fresh, ...frozen.read];
         index = -1;
       }
-      lastAt = now;
       for (let i = 0; i < order.length; i++) {
         index = (index + 1) % order.length;
-        if (live.has(order[index])) return order[index];
+        if (live.has(order[index])) {
+          lastAt = now;
+          return order[index];
+        }
       }
+      frozen = null;
+      order = [];
       index = -1;
+      lastAt = -Infinity;
       return null;
     }
 

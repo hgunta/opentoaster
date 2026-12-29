@@ -42,3 +42,16 @@ test("new chats that appear mid-cycle still show, after the frozen ones", () => 
   c.next(groups([], ["a"], []), 0);
   assert.deepEqual(c.arrange(groups(["n"], ["z", "a"], []), 100), groups(["n"], ["a", "z"], []));
 });
+
+test("an empty press does not freeze out a chat that finishes moments later", () => {
+  const c = createCycle();
+  assert.equal(c.next(groups(["r"], [], []), 0), null);
+  assert.equal(c.active(100), false);
+  assert.equal(c.next(groups([], ["a"], []), 100), "a");
+});
+
+test("restarts on newly finished chats if all previously frozen ones were cleared", () => {
+  const c = createCycle();
+  assert.equal(c.next(groups([], ["a"], []), 0), "a");
+  assert.equal(c.next(groups([], ["b"], []), 100), "b");
+});
