@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld("widget", {
   dragStart: () => ipcRenderer.send("drag-start"),
   dragMove: () => ipcRenderer.send("drag-move"),
   dragEnd: () => ipcRenderer.send("drag-end"),
-  onCollapse: (cb) => ipcRenderer.on("collapse", (_, v) => cb(v))
+  onCollapse: (cb) => ipcRenderer.on("collapse", (_, v) => cb(v)),
+  onCycle: (cb) => ipcRenderer.on("cycle", () => cb())
 });

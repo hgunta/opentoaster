@@ -1,6 +1,8 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog, globalShortcut, nativeTheme, shell } = require("electron");
 
-const TOGGLE_SHORTCUT = "CommandOrControl+Alt+T";
+const SHORTCUT_MOD = process.platform === "darwin" ? "Control+Command" : "Control+Alt";
+const TOGGLE_SHORTCUT = `${SHORTCUT_MOD}+T`;
+const CYCLE_SHORTCUT = `${SHORTCUT_MOD}+R`;
 const path = require("path");
 const fs = require("fs");
 const { startBridge } = require("./bridge");
@@ -96,6 +98,12 @@ function toggleCollapsed() {
   } else win.webContents.send("collapse", !prefs.collapsed);
 }
 
+// Global shortcut: step a highlight through the finished chats and bring each one to the front.
+function cycleChats() {
+  if (!win.isVisible()) win.showInactive();
+  win.webContents.send("cycle");
+}
+
 let stopDesktopWatch;
 function setDesktopWatch(enable) {
   if (stopDesktopWatch) stopDesktopWatch();
@@ -151,6 +159,7 @@ async function showBrowserSetup() {
 function menuTemplate() {
   return [
     { label: "Expand / shrink to toaster", accelerator: TOGGLE_SHORTCUT, click: toggleCollapsed },
+    { label: "Cycle through finished chats", accelerator: CYCLE_SHORTCUT, click: cycleChats },
     { label: "Show / hide completely", click: toggleWindow },
     {
       label: process.platform === "darwin" ? "Start at login" : "Start with Windows",
@@ -325,12 +334,18 @@ if (process.argv.includes("--remove-hooks")) {
     createWindow();
     buildTray();
     setDesktopWatch(prefs.watchClaudeDesktop !== false);
-    if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleCollapsed)) {
+    const mac = process.platform === "darwin";
+    const shortcuts = [
+      [TOGGLE_SHORTCUT, toggleCollapsed, mac ? "Ctrl+Cmd+T" : "Ctrl+Alt+T", "expand or shrink the widget"],
+      [CYCLE_SHORTCUT, cycleChats, mac ? "Ctrl+Cmd+R" : "Ctrl+Alt+R", "cycle through finished chats"]
+    ];
+    const taken = shortcuts.filter(([accel, fn]) => !globalShortcut.register(accel, fn));
+    if (taken.length) {
       dialog.showMessageBox({
         type: "warning",
         title: "OpenToaster",
-        message: process.platform === "darwin" ? "Cmd+Option+T is already used by another app." : "Ctrl+Alt+T is already used by another app.",
-        detail: "Use the Toaster tray menu to expand or shrink the widget."
+        message: `${taken.map(([, , label]) => label).join(" and ")} ${taken.length > 1 ? "are" : "is"} already used by another app.`,
+        detail: `Use the Toaster tray menu to ${taken.map(([, , , what]) => what).join(" or ")}.`
       });
     }
     initUpdater();

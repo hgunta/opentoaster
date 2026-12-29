@@ -14,16 +14,19 @@
       <button id="sound" class="icon nodrag" title="Toaster sound on/off"></button>
       <button id="collapse" class="icon nodrag" title="Shrink to a toaster (Ctrl+Alt+T)">&#8211;</button>
     </header>
+    <div id="lists">
     <div id="offline" hidden>Connect your browser<br><small>Add the OpenToaster extension to Chrome, or see other browser options.</small><br><button id="browserSetup" class="link nodrag">Browser setup &rarr;</button></div>
     <section id="running"><h2><span class="label">Toasting</span><span class="count"></span></h2><ul></ul></section>
     <section id="new"><h2><span class="label">Ready</span><span class="count"></span><button class="link nodrag" id="markAllRead">Mark all read</button></h2><ul></ul></section>
     <section id="read"><h2><button class="toggle nodrag" id="toggleRead"><span class="chev">&#9656;</span> <span class="label">Eaten</span><span class="count"></span></button><button class="link nodrag" id="clearRead">Clear</button></h2><ul></ul></section>
     <p id="empty" hidden>The toaster is empty. Start a chat or coding agent.</p>
+    </div>
   </div>
   <div id="pill" hidden>
     <button id="expand" class="nodrag" title="Expand"></button>
   </div>
   <script src="sound.js"></script>
+  <script src="cycle.js"></script>
   <script src="widget.js"></script>
 </body>
 </html>

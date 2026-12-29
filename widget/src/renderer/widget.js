@@ -6,6 +6,9 @@ let muted = localStorage.getItem("muted") === "1";
 let lastStatus = null; // key -> status, null until the first state arrives
 let lastSeen = new Map();
 const justPopped = new Set();
+const cycle = Cycle.createCycle();
+let cycleTimer;
+let hideAutoOpen = null; // the highlighted Eaten chat whose auto-opened section the user closed
 
 const BREAD = "M7 29Q6 29 6 28V15C2 14 2.5 5 10 5C12.5 3 19.5 3 22 5C29.5 5 30 14 26 15V28Q26 29 25 29Z";
 const INNER = `transform="translate(16 17) scale(.76) translate(-16 -17)"`;
@@ -60,6 +63,7 @@ function groups() {
 
 function item(t, kind, now) {
   const li = document.createElement("li");
+  if (t.key === cycle.current(now)) li.classList.add("cur");
   li.title = "Open this chat";
   const meta =
     kind === "running"
@@ -133,12 +137,13 @@ function renderPill(g) {
 
 function render() {
   const now = Date.now();
-  const g = groups();
+  const g = cycle.arrange(groups(), now);
   $("#offline").hidden = state.connected;
   fill($("#running"), g.running, "running", now);
   fill($("#new"), g.fresh, "new", now);
   fill($("#read"), g.read, "read", now);
-  $("#read").classList.toggle("open", readOpen);
+  const cur = cycle.current(now);
+  $("#read").classList.toggle("open", readOpen || (cur !== hideAutoOpen && g.read.some((t) => t.key === cur)));
   $("#empty").hidden = !state.connected || g.running.length + g.fresh.length + g.read.length > 0;
   const parts = [];
   if (g.running.length) parts.push(`${g.running.length} toasting`);
@@ -159,7 +164,7 @@ function setCollapsed(v) {
 }
 
 $("#browserSetup").addEventListener("click", () => window.widget.browserSetup());
-$("#collapse").title = `Shrink to a toaster (${window.widget.platform === "darwin" ? "Cmd+Option+T" : "Ctrl+Alt+T"})`;
+$("#collapse").title = `Shrink to a toaster (${window.widget.platform === "darwin" ? "Ctrl+Cmd+T" : "Ctrl+Alt+T"})`;
 $("#collapse").addEventListener("click", () => setCollapsed(true));
 $("#expand").addEventListener("click", () => {
   if (!justDragged) setCollapsed(false);
@@ -193,12 +198,30 @@ for (const handle of [$("header"), $("#pill")]) {
   });
 }
 window.widget.onCollapse(setCollapsed);
+
+// Ctrl+Alt+R / Ctrl+Cmd+R: move the highlight to the next finished chat and open it.
+window.widget.onCycle(() => {
+  hideAutoOpen = null; // a new press may reopen Eaten, even for the same chat
+  if (collapsed) setCollapsed(false);
+  const now = Date.now();
+  const key = cycle.next(groups(), now);
+  const t = key && state.threads.find((x) => x.key === key);
+  if (t) window.widget.command({ type: "focus", tabId: t.tabId, clientId: t.clientId });
+  render();
+  if (t) $("li.cur")?.scrollIntoView({ block: "nearest" });
+  // Drop the highlight and let the list settle into its normal order once the presses stop.
+  clearTimeout(cycleTimer);
+  cycleTimer = setTimeout(render, cycle.idleMs + 50);
+});
 window.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   window.widget.contextMenu();
 });
 $("#toggleRead").addEventListener("click", () => {
-  readOpen = !readOpen;
+  // Flip what is shown, which can differ from readOpen while cycling has opened the section.
+  const shown = $("#read").classList.contains("open");
+  readOpen = !shown;
+  if (shown) hideAutoOpen = cycle.current(Date.now());
   localStorage.setItem("readOpen", readOpen ? "1" : "0");
   render();
 });
