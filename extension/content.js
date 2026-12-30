@@ -19,7 +19,12 @@
     "claude.ai": {
       // Claude Code on the web lives under claude.ai/code.
       name: (path) => (path.startsWith("/code") ? "Claude Code" : "Claude"),
-      selectors: ['button[aria-label="Stop response" i]', '[data-is-streaming="true"]'],
+      selectors: [
+        'button[aria-label="Stop response" i]',
+        'button[data-testid="code-prompt-stop"]',
+        'button[aria-label="Stop" i]',
+        '[data-is-streaming="true"]'
+      ],
       composer: ['[data-testid="chat-input"]', 'div.ProseMirror[contenteditable="true"]']
     },
     "gemini.google.com": {
