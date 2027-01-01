@@ -292,7 +292,7 @@
           id: `proj:${currentPath}:${entryId}:${title}`,
           site: "Claude Code",
           title,
-          url: location.href,
+          url: pageUrl ? `${pageUrl.origin}${currentPath}` : location.href,
           coversCurrentView: true
         });
       }
