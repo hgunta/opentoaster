@@ -6,47 +6,105 @@ const vm = require("node:vm");
 
 const SOURCE = fs.readFileSync(path.join(__dirname, "../../extension/content.js"), "utf8");
 
-function makeButton(attrs, { visible = true } = {}) {
-  return {
-    tagName: "BUTTON",
+function makeEl(tagName, attrs = {}, { visible = true, text = "", children = [], parent = null } = {}) {
+  const classes = new Set((attrs.class || "").split(/\s+/).filter(Boolean));
+  const el = {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
     attrs,
+    classList: { contains: (c) => classes.has(c) },
+    parentElement: parent,
+    childNodes: [],
+    get textContent() {
+      if (this.childNodes.length) return this.childNodes.map((n) => n.textContent || "").join("");
+      return text;
+    },
     getAttribute: (k) => (k in attrs ? attrs[k] : null),
-    getClientRects: () => (visible ? [{ width: 24, height: 24 }] : [])
+    getClientRects: () => (visible ? [{ width: 24, height: 24 }] : []),
+    querySelectorAll: (sel) => queryTree(el, sel),
+    click: () => {
+      el.clicked = true;
+    }
   };
+  if (text && !children.length) el.childNodes.push({ nodeType: 3, textContent: text });
+  for (const ch of children) {
+    if (typeof ch === "string") {
+      el.childNodes.push({ nodeType: 3, textContent: ch });
+    } else {
+      ch.parentElement = el;
+      el.childNodes.push(ch);
+    }
+  }
+  return el;
+}
+
+function makeButton(attrs, opts) {
+  return makeEl("button", attrs, opts);
+}
+
+function matchesSimple(el, sel) {
+  const s = sel.trim();
+  const tagMatch = /^([a-z0-9]+)/i.exec(s);
+  if (tagMatch && el.tagName !== tagMatch[1].toUpperCase()) return false;
+  const classRe = /\.([a-z0-9_-]+)/gi;
+  let cm;
+  while ((cm = classRe.exec(s))) {
+    if (!el.classList?.contains(cm[1])) return false;
+  }
+  const attrRe = /\[([a-z0-9-]+)(?:([*^$]?=)"([^"]*)"(\s+i)?)?\]/gi;
+  let m;
+  let anyConstraint = Boolean(tagMatch || /\./.test(s));
+  while ((m = attrRe.exec(s))) {
+    anyConstraint = true;
+    const [, name, op, val, ci] = m;
+    const actual = el.getAttribute(name);
+    if (actual == null) return false;
+    if (op) {
+      const a = ci ? actual.toLowerCase() : actual;
+      const v = ci ? val.toLowerCase() : val;
+      if (op === "=" && a !== v) return false;
+      if (op === "*=" && !a.includes(v)) return false;
+      if (op === "^=" && !a.startsWith(v)) return false;
+      if (op === "$=" && !a.endsWith(v)) return false;
+    }
+  }
+  return anyConstraint;
 }
 
 function matchesSelector(el, sel) {
-  if (sel.startsWith("button") && el.tagName !== "BUTTON") return false;
-  const attrRe = /\[([a-z0-9-]+)(?:="([^"]*)"(\s+i)?)?\]/gi;
-  let m;
-  let found = false;
-  while ((m = attrRe.exec(sel))) {
-    found = true;
-    const [, name, val, ci] = m;
-    const actual = el.getAttribute(name);
-    if (actual == null) return false;
-    if (val !== undefined) {
-      if (ci ? actual.toLowerCase() !== val.toLowerCase() : actual !== val) return false;
-    }
-  }
-  return found;
+  return sel.split(",").some((part) => matchesSimple(el, part));
 }
 
-function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1", buttons = [] } = {}) {
+function walkElements(nodes, out = []) {
+  for (const n of nodes) {
+    if (n && n.nodeType === 1) {
+      out.push(n);
+      if (n.childNodes?.length) walkElements(n.childNodes, out);
+    }
+  }
+  return out;
+}
+
+function queryTree(root, sel) {
+  return walkElements(root.childNodes || []).filter((el) => matchesSelector(el, sel));
+}
+
+function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1", search = "", title = "Snowboarding - Claude Code", buttons = [], elements = [] } = {}) {
   const sent = [];
   const listeners = [];
   const timers = [];
-  let currentButtons = buttons;
+  let currentElements = [...buttons, ...elements];
   let now = 1000;
 
   const document = {
-    title: "Snowboarding - Claude Code",
+    title,
     documentElement: {},
     querySelectorAll: (sel) => {
+      const all = walkElements(currentElements);
       if (sel === "button[aria-label], button[title], button[data-testid]") {
-        return currentButtons.filter((b) => b.getAttribute("aria-label") || b.getAttribute("title") || b.getAttribute("data-testid"));
+        return all.filter((b) => b.tagName === "BUTTON" && (b.getAttribute("aria-label") || b.getAttribute("title") || b.getAttribute("data-testid")));
       }
-      return currentButtons.filter((b) => matchesSelector(b, sel));
+      return all.filter((el) => matchesSelector(el, sel));
     },
     hasFocus: () => true
   };
@@ -69,12 +127,13 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
   const FakeDate = { now: () => now };
 
   vm.runInNewContext(SOURCE, {
-    location: { hostname, pathname, href: `https://${hostname}${pathname}` },
+    location: { hostname, pathname, search, href: `https://${hostname}${pathname}${search}`, origin: `https://${hostname}` },
     document,
     window: { addEventListener() {}, removeEventListener() {} },
     chrome,
     MutationObserver,
     Date: FakeDate,
+    URL,
     setInterval: (fn) => {
       timers.push(fn);
       return timers.length;
@@ -88,7 +147,10 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
   return {
     sent,
     setButtons: (next) => {
-      currentButtons = next;
+      currentElements = next;
+    },
+    setElements: (next) => {
+      currentElements = next;
     },
     advance: (ms) => {
       now += ms;
@@ -128,5 +190,131 @@ test("Claude chat ignores unrelated Stop dictation button", () => {
   const env = loadContent({ pathname: "/chat/123", buttons: [micBtn] });
 
   assert.equal(env.sent.some((m) => m.type === "started"), false);
+  assert.equal(env.probe().generating, false);
+});
+
+test("Claude Code Project minimized thread tracks running row via task-step-dots and ignores resolved rows", () => {
+  const runningRow = makeEl("div", {}, {
+    children: [
+      makeEl("span", { "data-question-stop-entry": "" }, {
+        children: ["Run sleep 45", makeEl("span", { class: "sr-only" }, { text: "Step 1 of 2: Running" })]
+      }),
+      makeEl("span", { "data-testid": "task-step-dots" })
+    ]
+  });
+  const resolvedRow = makeEl("div", {}, {
+    children: [
+      makeEl("span", { "data-question-stop-entry": "" }, {
+        children: ["Old thread", makeEl("span", { class: "sr-only" }, { text: "Resolved" })]
+      })
+    ]
+  });
+  const env = loadContent({ pathname: "/code/project/chan_1", elements: [runningRow, resolvedRow] });
+
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.equal(started.length, 1);
+  assert.equal(started[0].title, "Run sleep 45");
+  assert.ok(started[0].threadId);
+  assert.equal(env.probe().generating, true);
+
+  const nowResolved = makeEl("div", {}, {
+    children: [
+      makeEl("span", { "data-question-stop-entry": "" }, {
+        children: ["Run sleep 45", makeEl("span", { class: "sr-only" }, { text: "Resolved" })]
+      })
+    ]
+  });
+  env.setElements([nowResolved, resolvedRow]);
+  env.advance(0);
+  env.advance(1600);
+  const finished = env.sent.filter((m) => m.type === "finished");
+  assert.equal(finished.length, 1);
+  assert.equal(finished[0].threadId, started[0].threadId);
+  assert.equal(env.probe().generating, false);
+});
+
+test("Claude Code Project threads overview tracks multiple parallel threads independently", () => {
+  const makeCard = (id, title, status) =>
+    makeEl("div", {}, {
+      children: [
+        makeEl("a", { href: `/code/project/chan_1?thread=${id}` }, { text: title }),
+        makeEl("span", {}, { text: status })
+      ]
+    });
+
+  const env = loadContent({
+    pathname: "/code/project/chan_1",
+    elements: [makeCard("cmsg_1", "Alpha task", "Working"), makeCard("cmsg_2", "Beta task", "Working")]
+  });
+
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.deepEqual(started.map((m) => [m.threadId, m.title]), [
+    ["thread:cmsg_1", "Alpha task"],
+    ["thread:cmsg_2", "Beta task"]
+  ]);
+
+  env.setElements([makeCard("cmsg_1", "Alpha task", "Resolved"), makeCard("cmsg_2", "Beta task", "Working")]);
+  env.advance(0);
+  env.advance(1600);
+  const finished = env.sent.filter((m) => m.type === "finished");
+  assert.deepEqual(finished.map((m) => m.threadId), ["thread:cmsg_1"]);
+  assert.equal(env.probe().generating, true);
+});
+
+test("Claude Code sidebar tracks another running project in the same tab", () => {
+  const sidebarLink = makeEl("a", { href: "/code/project/chan_other", "aria-label": "Snowboarding, Running" });
+  const env = loadContent({ pathname: "/code/project/chan_current", elements: [sidebarLink] });
+
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.equal(started.length, 1);
+  assert.equal(started[0].threadId, "project:/code/project/chan_other");
+  assert.equal(started[0].title, "Snowboarding");
+});
+
+test("Claude Duet tracks Working tasks individually and finishes on Ready for review", () => {
+  const workingTask = makeEl("a", {
+    href: "/duet?task=uf49&pane=tasks",
+    "aria-label": "Explain how a toaster works, Working, Updated just now"
+  });
+  const idleTask = makeEl("a", {
+    href: "/duet?task=u9b0&pane=tasks",
+    "aria-label": "Old brief, Ready for review, Updated 2 weeks ago"
+  });
+  const env = loadContent({ pathname: "/duet", search: "?pane=tasks", elements: [workingTask, idleTask] });
+
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.equal(started.length, 1);
+  assert.equal(started[0].site, "Claude Duet");
+  assert.equal(started[0].threadId, "duet:uf49");
+  assert.equal(started[0].title, "Explain how a toaster works");
+
+  const doneTask = makeEl("a", {
+    href: "/duet?task=uf49&pane=tasks",
+    "aria-label": "Explain how a toaster works, Ready for review, Updated just now"
+  });
+  env.setElements([doneTask, idleTask]);
+  env.advance(0);
+  env.advance(1600);
+  const finished = env.sent.filter((m) => m.type === "finished");
+  assert.equal(finished.length, 1);
+  assert.equal(finished[0].threadId, "duet:uf49");
+});
+
+test("ChatGPT Dot detects working-indicator / data-dot-typing and finishes when idle", () => {
+  const typing = makeEl("div", { "data-dot-typing": "true" }, {
+    children: [makeEl("div", { class: "working-indicator", "data-visible": "true" })]
+  });
+  const env = loadContent({ hostname: "chatgpt.com", pathname: "/dots/abc", title: "Dot", elements: [typing] });
+
+  assert.ok(env.sent.some((m) => m.type === "started" && m.site === "ChatGPT Dot"));
+  assert.equal(env.probe().generating, true);
+
+  const idle = makeEl("div", {}, {
+    children: [makeEl("div", { class: "working-indicator", "data-visible": "false" })]
+  });
+  env.setElements([idle]);
+  env.advance(0);
+  env.advance(1600);
+  assert.ok(env.sent.some((m) => m.type === "finished" && m.site === "ChatGPT Dot"));
   assert.equal(env.probe().generating, false);
 });
