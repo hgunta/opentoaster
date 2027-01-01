@@ -24,7 +24,7 @@ async function isTabFocused(tab) {
   }
 }
 
-const TAB_EVENTS = new Set(["hello", "started", "finished", "settled", "update"]);
+const TAB_EVENTS = new Set(["hello", "started", "finished", "settled", "update", "drop"]);
 const rowKey = (tabId, threadId) => (threadId ? `${tabId}:${threadId}` : String(tabId));
 const rowTabId = (tabId, threadId) => (threadId ? `${tabId}:${threadId}` : tabId);
 const browserTabIdOf = (t) => (t.browserTabId != null ? t.browserTabId : t.tabId);
@@ -73,6 +73,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     const key = rowKey(tab.id, msg.threadId);
+    if (msg.type === "drop") {
+      delete threads[key];
+      return;
+    }
     const prev = threads[key];
     const t = {
       tabId: rowTabId(tab.id, msg.threadId),

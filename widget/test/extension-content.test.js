@@ -126,8 +126,10 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
 
   const FakeDate = { now: () => now };
 
+  const loc = { hostname, pathname, search, href: `https://${hostname}${pathname}${search}`, origin: `https://${hostname}`, assigned: null, assign(u) { this.assigned = u; } };
+
   vm.runInNewContext(SOURCE, {
-    location: { hostname, pathname, search, href: `https://${hostname}${pathname}${search}`, origin: `https://${hostname}` },
+    location: loc,
     document,
     window: { addEventListener() {}, removeEventListener() {} },
     chrome,
@@ -146,6 +148,12 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
 
   return {
     sent,
+    location: loc,
+    setPath: (nextPath, nextSearch = "") => {
+      loc.pathname = nextPath;
+      loc.search = nextSearch;
+      loc.href = `https://${hostname}${nextPath}${nextSearch}`;
+    },
     setButtons: (next) => {
       currentElements = next;
     },
@@ -155,6 +163,11 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
     advance: (ms) => {
       now += ms;
       timers.forEach((fn) => fn());
+    },
+    sendMsg: (msg) => {
+      let response;
+      listeners.forEach((fn) => fn(msg, {}, (r) => (response = r)));
+      return response;
     },
     probe: () => {
       let response;
@@ -269,6 +282,20 @@ test("Claude Code sidebar tracks another running project in the same tab", () =>
   assert.equal(started.length, 1);
   assert.equal(started[0].threadId, "project:/code/project/chan_other");
   assert.equal(started[0].title, "Snowboarding");
+
+  // Navigating into that running project hands off to per-thread tracking without false completion.
+  env.setPath("/code/project/chan_other");
+  const threadCard = makeEl("div", {}, {
+    children: [
+      makeEl("a", { href: "/code/project/chan_other?thread=cmsg_9" }, { text: "Live thread" }),
+      makeEl("span", {}, { text: "Working" })
+    ]
+  });
+  env.setElements([sidebarLink, threadCard]);
+  env.advance(0);
+  env.advance(2000);
+  assert.ok(env.sent.some((m) => m.type === "drop" && m.threadId === "project:/code/project/chan_other"));
+  assert.equal(env.sent.some((m) => m.type === "finished" && m.threadId === "project:/code/project/chan_other"), false);
 });
 
 test("Claude Duet tracks Working tasks individually and finishes on Ready for review", () => {

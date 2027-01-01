@@ -364,6 +364,14 @@
       }
     }
 
+    const subCoversView = subs.some((s) => s.coversCurrentView);
+    const pageUrl = safeUrl(location.href);
+    const currentProjectId = `project:${pageUrl ? pageUrl.pathname : location.pathname}`;
+    if (subCoversView && activeSubThreads.has(currentProjectId) && !currentSubIds.has(currentProjectId)) {
+      activeSubThreads.delete(currentProjectId);
+      send("drop", { threadId: currentProjectId });
+    }
+
     for (const [id, entry] of activeSubThreads) {
       if (currentSubIds.has(id)) continue;
       entry.idleSince ??= now;
@@ -373,7 +381,6 @@
       }
     }
 
-    const subCoversView = subs.some((s) => s.coversCurrentView);
     const tabGen = !subCoversView && isGenerating();
     if (tabGen) {
       settled = true;
