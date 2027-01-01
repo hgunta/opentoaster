@@ -327,6 +327,18 @@ test("Claude Duet tracks Working tasks individually and finishes on Ready for re
   assert.equal(finished[0].threadId, "duet:uf49");
 });
 
+test("revived multi-thread tab still sends settled when one sub-thread remains running", () => {
+  const workingTask = makeEl("a", {
+    href: "/duet?task=still_running&pane=tasks",
+    "aria-label": "Long task, Working, Updated just now"
+  });
+  const env = loadContent({ pathname: "/duet", search: "?pane=tasks", elements: [workingTask] });
+
+  assert.ok(env.sent.some((m) => m.type === "started" && m.threadId === "duet:still_running"));
+  env.advance(16000);
+  assert.ok(env.sent.some((m) => m.type === "settled" && !m.threadId));
+});
+
 test("ChatGPT Dot detects working-indicator / data-dot-typing and finishes when idle", () => {
   const typing = makeEl("div", { "data-dot-typing": "true" }, {
     children: [makeEl("div", { class: "working-indicator", "data-visible": "true" })]

@@ -348,7 +348,6 @@
     const currentSubIds = new Set();
 
     for (const sub of subs) {
-      settled = true;
       currentSubIds.add(sub.id);
       const prev = activeSubThreads.get(sub.id);
       if (!prev) {
