@@ -209,9 +209,19 @@
     return true;
   }
 
-  function hasWorkingText(node) {
-    const t = (node.textContent || "").trim();
-    if (t === "Working" || /^Working\s*[·•-]/i.test(t)) return true;
+  function isAncestorOrSelf(ancestor, node) {
+    for (let cur = node; cur; cur = cur.parentElement) {
+      if (cur === ancestor) return true;
+    }
+    return false;
+  }
+
+  function hasWorkingText(node, ignoreEl) {
+    if (ignoreEl && isAncestorOrSelf(ignoreEl, node)) return false;
+    if (!ignoreEl || !isAncestorOrSelf(node, ignoreEl)) {
+      const t = (node.textContent || "").trim();
+      if (t === "Working" || /^Working\s*[·•-]/i.test(t)) return true;
+    }
     for (const child of node.childNodes || []) {
       if (child.nodeType !== 3) continue;
       const ct = (child.textContent || "").trim();
@@ -223,14 +233,15 @@
   function rowHasWorkingStatus(el, itemSelector) {
     let cur = el;
     for (let depth = 0; depth < 8 && cur; depth++) {
+      if (depth > 0 && /^(SECTION|MAIN|NAV|ASIDE|BODY|HTML)$/i.test(cur.tagName || "")) break;
       if (depth > 0 && cur.querySelectorAll && hasMultipleItems(cur, itemSelector)) break;
-      if (hasWorkingText(cur)) return true;
+      if (hasWorkingText(cur, el)) return true;
       if (cur.querySelectorAll) {
         for (const d of cur.querySelectorAll('[data-testid="task-step-dots"]')) {
           if (isVisible(d)) return true;
         }
         for (const node of cur.querySelectorAll("span, div")) {
-          if (hasWorkingText(node)) return true;
+          if (hasWorkingText(node, el)) return true;
         }
       }
       cur = cur.parentElement;

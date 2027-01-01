@@ -478,3 +478,34 @@ test("finished minimized thread is not dropped when an already-running overview 
   assert.ok(!env.sent.some((m) => m.type === "drop" && m.threadId === projId));
   assert.ok(env.sent.some((m) => m.type === "finished" && m.threadId === projId));
 });
+
+test("resolved overview thread does not borrow working status across section boundary or from a title named Working", () => {
+  const main = makeEl("main", {}, {
+    children: [
+      makeEl("div", {}, {
+        children: [
+          makeEl("span", { id: "m1", "data-question-stop-entry": "" }, {
+            children: ["Other task", makeEl("div", { "data-testid": "task-step-dots" })]
+          })
+        ]
+      }),
+      makeEl("section", {}, {
+        children: [
+          makeEl("div", {}, {
+            children: [
+              makeEl("span", {}, {
+                children: [makeEl("a", { href: "/code/project/chan_1?thread=cmsg_done" }, { text: "Working" })]
+              }),
+              makeEl("span", {}, { text: "Resolved" })
+            ]
+          })
+        ]
+      })
+    ]
+  });
+
+  const env = loadContent({ pathname: "/code/project/chan_1", elements: [main] });
+  const startedIds = env.sent.filter((m) => m.type === "started").map((m) => m.threadId);
+  assert.ok(!startedIds.includes("thread:cmsg_done"));
+  assert.ok(startedIds.some((id) => id.startsWith("proj:")));
+});
