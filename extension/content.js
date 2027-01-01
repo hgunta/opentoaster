@@ -126,7 +126,8 @@
         // Ignore malformed hrefs.
       }
     }
-    return false;
+    location.assign(target.href);
+    return true;
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

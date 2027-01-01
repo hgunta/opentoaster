@@ -357,3 +357,9 @@ test("ChatGPT Dot detects working-indicator / data-dot-typing and finishes when 
   assert.ok(env.sent.some((m) => m.type === "finished" && m.site === "ChatGPT Dot"));
   assert.equal(env.probe().generating, false);
 });
+
+test("openThread falls back to same-origin navigation when no visible link matches", () => {
+  const env = loadContent({ pathname: "/duet", search: "?pane=everything" });
+  env.sendMsg({ type: "openThread", url: "https://claude.ai/duet?task=uf49&pane=tasks" });
+  assert.equal(env.location.assigned, "https://claude.ai/duet?task=uf49&pane=tasks");
+});
