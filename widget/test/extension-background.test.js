@@ -11,7 +11,7 @@ const listener = () => {
 };
 
 // Runs background.js against a fake chrome API with one Chat tab, id 7.
-function loadBackground(tab, { onProbe = async () => ({ ok: true }) } = {}) {
+function loadBackground(tab, { onProbe = async () => ({ ok: true }), focused = false } = {}) {
   let stored = {};
   const reloads = [];
   const probes = [];
@@ -35,7 +35,7 @@ function loadBackground(tab, { onProbe = async () => ({ ok: true }) } = {}) {
       onReplaced: listener(),
       onRemoved: listener()
     },
-    windows: { get: async () => ({ focused: false }), onFocusChanged: listener(), WINDOW_ID_NONE: -1 },
+    windows: { get: async () => ({ focused }), onFocusChanged: listener(), WINDOW_ID_NONE: -1 },
     alarms: { create: () => {}, onAlarm: listener() }
   };
   class WebSocket {
@@ -52,7 +52,7 @@ function loadBackground(tab, { onProbe = async () => ({ ok: true }) } = {}) {
     threads: () => stored.threads || {},
     send: async (type, extra = {}) => {
       const msg = { type, site: "Devin", title: "Session", url: "https://app.devin.ai/x", ...extra };
-      chrome.runtime.onMessage.fire(msg, { tab: { id: 7, active: false, windowId: 1, url: tab.url || msg.url } }, () => {});
+      chrome.runtime.onMessage.fire(msg, { tab: { id: 7, active: Boolean(tab.active), windowId: 1, url: tab.url || msg.url } }, () => {});
       await settle();
     },
     activateTab: async (tabId = 7) => {
@@ -203,4 +203,25 @@ test("reviving a tab with multiple generating sub-threads reloads it once and on
 
   await bg.removeTab(7);
   assert.deepEqual(Object.keys(bg.threads()), []);
+});
+
+test("minimized Claude Code project thread pops Ready even when the project tab is focused", async () => {
+  const bg = loadBackground({ id: 7, active: true, url: "https://claude.ai/code/project/chan_1" }, { focused: true });
+  await bg.send("started", {
+    site: "Claude Code",
+    title: "Run toast 1",
+    threadId: "proj:/code/project/chan_1:el1:Run toast 1",
+    url: "https://claude.ai/code/project/chan_1"
+  });
+  await bg.send("finished", {
+    site: "Claude Code",
+    title: "Run toast 1",
+    threadId: "proj:/code/project/chan_1:el1:Run toast 1",
+    url: "https://claude.ai/code/project/chan_1"
+  });
+  const row = bg.threads()["7:proj:/code/project/chan_1:el1:Run toast 1"];
+  assert.equal(row.status, "done");
+  assert.equal(row.seen, false);
+  await bg.activateTab(7);
+  assert.equal(bg.threads()["7:proj:/code/project/chan_1:el1:Run toast 1"].seen, false);
 });

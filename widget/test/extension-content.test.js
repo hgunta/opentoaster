@@ -389,3 +389,57 @@ test("minimized Claude Code threads with identical titles are tracked as separat
   const finished = env.sent.filter((m) => m.type === "finished");
   assert.deepEqual(finished.map((m) => m.threadId), [started[0].threadId]);
 });
+
+test("Claude Code overview row with multiple links to the same thread keeps tracking with thread URL", () => {
+  const row = makeEl("div", {}, {
+    children: [
+      makeEl("a", { href: "/code/project/chan_1?thread=cmsg_1", tabindex: "-1" }),
+      makeEl("span", {}, {
+        children: [
+          makeEl("span", {}, {
+            children: [
+              makeEl("a", { href: "/code/project/chan_1?thread=cmsg_1" }, { text: "Run toast 1 sleep command" }),
+              makeEl("a", { href: "/code/project/chan_1?thread=cmsg_1", tabindex: "-1" }, { text: "Sleep 15 seconds" })
+            ]
+          }),
+          "Working"
+        ]
+      })
+    ]
+  });
+
+  const env = loadContent({ pathname: "/code/project/chan_1", title: "OpenToaster Live Demo", elements: [row] });
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.equal(started.length, 1);
+  assert.equal(started[0].threadId, "thread:cmsg_1");
+  assert.equal(started[0].title, "Run toast 1 sleep command");
+  assert.equal(started[0].url, "https://claude.ai/code/project/chan_1?thread=cmsg_1");
+});
+
+test("Claude Code minimized entry drops cleanly without false completion when overview link renders", () => {
+  const minimized = makeEl("div", {}, {
+    children: [
+      makeEl("span", { "data-question-stop-entry": "" }, {
+        children: ["Run toast A", makeEl("span", { class: "sr-only" }, { text: "Working" })]
+      })
+    ]
+  });
+  const overview = makeEl("div", {}, {
+    children: [
+      makeEl("a", { href: "/code/project/chan_1?thread=cmsg_a" }, { text: "Run toast A" }),
+      makeEl("span", {}, { text: "Working" })
+    ]
+  });
+
+  const env = loadContent({ pathname: "/code/project/chan_1", elements: [minimized] });
+  const projId = env.sent.find((m) => m.type === "started")?.threadId;
+  assert.ok(projId.startsWith("proj:"));
+
+  env.setElements([minimized, overview]);
+  env.advance(0);
+  env.advance(2000);
+
+  assert.ok(env.sent.some((m) => m.type === "started" && m.threadId === "thread:cmsg_a"));
+  assert.ok(env.sent.some((m) => m.type === "drop" && m.threadId === projId));
+  assert.ok(!env.sent.some((m) => m.type === "finished" && m.threadId === projId));
+});

@@ -194,17 +194,43 @@
     return false;
   }
 
+  function hasMultipleItems(container, itemSelector) {
+    const els = container.querySelectorAll(itemSelector);
+    if (els.length <= 1) return false;
+    if (itemSelector.includes("thread=")) {
+      const ids = new Set();
+      for (const el of els) {
+        const id = safeUrl(el.getAttribute("href"))?.searchParams.get("thread");
+        if (id) ids.add(id);
+        if (ids.size > 1) return true;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function hasWorkingText(node) {
+    const t = (node.textContent || "").trim();
+    if (t === "Working" || /^Working\s*[·•-]/i.test(t)) return true;
+    for (const child of node.childNodes || []) {
+      if (child.nodeType !== 3) continue;
+      const ct = (child.textContent || "").trim();
+      if (ct === "Working" || /^Working\s*[·•-]/i.test(ct)) return true;
+    }
+    return false;
+  }
+
   function rowHasWorkingStatus(el, itemSelector) {
     let cur = el;
-    for (let depth = 0; depth < 4 && cur; depth++) {
-      if (depth > 0 && cur.querySelectorAll && cur.querySelectorAll(itemSelector).length > 1) break;
+    for (let depth = 0; depth < 8 && cur; depth++) {
+      if (depth > 0 && cur.querySelectorAll && hasMultipleItems(cur, itemSelector)) break;
+      if (hasWorkingText(cur)) return true;
       if (cur.querySelectorAll) {
         for (const d of cur.querySelectorAll('[data-testid="task-step-dots"]')) {
           if (isVisible(d)) return true;
         }
         for (const node of cur.querySelectorAll("span, div")) {
-          const t = (node.textContent || "").trim();
-          if (t === "Working" || /^Working\s*[·•-]/i.test(t)) return true;
+          if (hasWorkingText(node)) return true;
         }
       }
       cur = cur.parentElement;
@@ -267,9 +293,10 @@
         const threadId = u?.searchParams.get("thread");
         if (!threadId) continue;
         const aria = a.getAttribute("aria-label") || "";
+        const title = cleanText(a) || aria.split(/,\s*(working|running)\b/i)[0].trim();
+        if (!title) continue;
         const isWorking = /,\s*(working|running)\b/i.test(aria) || rowHasWorkingStatus(a, 'a[href*="thread="]');
         if (!isWorking) continue;
-        const title = cleanText(a) || aria.split(/,\s*(working|running)\b/i)[0].trim() || document.title;
         add({ id: `thread:${threadId}`, site: "Claude Code", title, url: u.href, coversCurrentView: true }, true);
       }
 
@@ -390,6 +417,23 @@
     if (subCoversView && activeSubThreads.has(currentProjectId) && !currentSubIds.has(currentProjectId)) {
       activeSubThreads.delete(currentProjectId);
       send("drop", { threadId: currentProjectId });
+    }
+
+    // When a Claude Code thread hands off between minimized (`proj:`) and overview (`thread:`)
+    // representations (e.g. side panel toggled or overview link rendering a moment later),
+    // drop the superseded row instead of letting it fire a false completion.
+    const activeOverviewTitles = new Set(subs.filter((s) => s.id.startsWith("thread:") && s.title).map((s) => s.title.toLowerCase()));
+    const activeMinimizedTitles = new Set(subs.filter((s) => s.id.startsWith("proj:") && s.title).map((s) => s.title.toLowerCase()));
+    for (const [id, entry] of [...activeSubThreads]) {
+      if (currentSubIds.has(id)) continue;
+      const titleKey = (entry.title || "").toLowerCase();
+      if (
+        (id.startsWith("proj:") && activeOverviewTitles.has(titleKey)) ||
+        (id.startsWith("thread:") && activeMinimizedTitles.has(titleKey))
+      ) {
+        activeSubThreads.delete(id);
+        send("drop", { threadId: id });
+      }
     }
 
     for (const [id, entry] of activeSubThreads) {

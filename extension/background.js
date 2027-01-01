@@ -29,10 +29,15 @@ const rowKey = (tabId, threadId) => (threadId ? `${tabId}:${threadId}` : String(
 const rowTabId = (tabId, threadId) => (threadId ? `${tabId}:${threadId}` : tabId);
 const browserTabIdOf = (t) => (t.browserTabId != null ? t.browserTabId : t.tabId);
 
+function isRowUrlViewed(row, tabUrl) {
+  if (!row.threadId || !row.url || !tabUrl) return true;
+  if (row.threadId.startsWith("proj:")) return false;
+  return tabUrl === row.url;
+}
+
 async function isRowViewed(tab, row) {
   if (!(await isTabFocused(tab))) return false;
-  if (!row.threadId || !row.url || !tab.url) return true;
-  return tab.url === row.url;
+  return isRowUrlViewed(row, tab.url);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -64,7 +69,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           delete entry.revivedAt;
         }
         if (msg.type === "settled" && entry.status === "generating" && entry.reviving) {
-          const seen = focused && (!entry.threadId || !entry.url || !tab.url || tab.url === entry.url);
+          const seen = focused && isRowUrlViewed(entry, tab.url);
           Object.assign(entry, { status: "done", finishedAt: now, seen });
           delete entry.reviving;
           delete entry.revivedAt;
@@ -134,7 +139,7 @@ async function markTabViewed(tabId, tabUrl) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     url = tab?.url;
   }
-  return updateWhere((t) => browserTabIdOf(t) === tabId && (!t.threadId || !t.url || !url || t.url === url), { seen: true });
+  return updateWhere((t) => browserTabIdOf(t) === tabId && isRowUrlViewed(t, url), { seen: true });
 }
 
 chrome.tabs.onActivated.addListener(({ tabId }) => {
