@@ -363,3 +363,29 @@ test("openThread falls back to same-origin navigation when no visible link match
   env.sendMsg({ type: "openThread", url: "https://claude.ai/duet?task=uf49&pane=tasks" });
   assert.equal(env.location.assigned, "https://claude.ai/duet?task=uf49&pane=tasks");
 });
+
+test("minimized Claude Code threads with identical titles are tracked as separate rows", () => {
+  const makeRow = (id, status) =>
+    makeEl("div", {}, {
+      children: [
+        makeEl("span", { id, "data-question-stop-entry": "" }, {
+          children: ["Fix build", makeEl("span", { class: "sr-only" }, { text: status })]
+        })
+      ]
+    });
+
+  const env = loadContent({
+    pathname: "/code/project/chan_1",
+    elements: [makeRow("entry_1", "Step 1 of 2: Running"), makeRow("entry_2", "Step 1 of 2: Running")]
+  });
+
+  const started = env.sent.filter((m) => m.type === "started");
+  assert.equal(started.length, 2);
+  assert.notEqual(started[0].threadId, started[1].threadId);
+
+  env.setElements([makeRow("entry_1", "Resolved"), makeRow("entry_2", "Step 1 of 2: Running")]);
+  env.advance(0);
+  env.advance(1600);
+  const finished = env.sent.filter((m) => m.type === "finished");
+  assert.deepEqual(finished.map((m) => m.threadId), [started[0].threadId]);
+});

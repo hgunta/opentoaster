@@ -217,11 +217,14 @@
   function extractSubThreads() {
     if (location.hostname !== "claude.ai") return [];
     const found = new Map();
-    const seenTitles = new Set();
-    const add = (item) => {
+    const overviewTitleCounts = new Map();
+    const add = (item, countTitle = false) => {
       if (!item || !item.id || found.has(item.id)) return;
       found.set(item.id, item);
-      if (item.title) seenTitles.add(item.title.toLowerCase());
+      if (countTitle && item.title) {
+        const key = item.title.toLowerCase();
+        overviewTitleCounts.set(key, (overviewTitleCounts.get(key) || 0) + 1);
+      }
     };
 
     const pageUrl = safeUrl(location.href);
@@ -256,20 +259,28 @@
         const isWorking = /,\s*(working|running)\b/i.test(aria) || rowHasWorkingStatus(a, 'a[href*="thread="]');
         if (!isWorking) continue;
         const title = cleanText(a) || aria.split(/,\s*(working|running)\b/i)[0].trim() || document.title;
-        add({ id: `thread:${threadId}`, site: "Claude Code", title, url: u.href, coversCurrentView: true });
+        add({ id: `thread:${threadId}`, site: "Claude Code", title, url: u.href, coversCurrentView: true }, true);
       }
 
       // 3. Minimized thread entries in the main project pane ([data-question-stop-entry])
-      for (const el of document.querySelectorAll("[data-question-stop-entry]")) {
+      const allEntries = [...document.querySelectorAll("[data-question-stop-entry]")];
+      for (let i = 0; i < allEntries.length; i++) {
+        const el = allEntries[i];
         if (!isVisible(el)) continue;
         const srTexts = el.querySelectorAll ? [...el.querySelectorAll(".sr-only")].map((s) => s.textContent || "") : [];
         const srRunning = srTexts.some((t) => /^\s*(step\s+\d+|working|running)\b/i.test(t) && !/\b(resolved|idle)\b/i.test(t));
         const hasDots = rowHasWorkingStatus(el, "[data-question-stop-entry]");
         if (!srRunning && !hasDots) continue;
         const title = cleanText(el) || document.title;
-        if (seenTitles.has(title.toLowerCase())) continue;
+        const titleKey = title.toLowerCase();
+        const coveredByOverview = overviewTitleCounts.get(titleKey) || 0;
+        if (coveredByOverview > 0) {
+          overviewTitleCounts.set(titleKey, coveredByOverview - 1);
+          continue;
+        }
+        const entryId = el.getAttribute("id") || String(i);
         add({
-          id: `proj:${currentPath}:${title}`,
+          id: `proj:${currentPath}:${entryId}:${title}`,
           site: "Claude Code",
           title,
           url: location.href,
