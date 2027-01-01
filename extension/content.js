@@ -394,12 +394,18 @@
     const now = Date.now();
     const subs = extractSubThreads();
     const currentSubIds = new Set();
+    const newOverviewTitles = new Set();
+    const newMinimizedTitles = new Set();
 
     for (const sub of subs) {
       currentSubIds.add(sub.id);
       const prev = activeSubThreads.get(sub.id);
       if (!prev) {
         activeSubThreads.set(sub.id, { ...sub, idleSince: null });
+        if (sub.title) {
+          if (sub.id.startsWith("thread:")) newOverviewTitles.add(sub.title.toLowerCase());
+          else if (sub.id.startsWith("proj:")) newMinimizedTitles.add(sub.title.toLowerCase());
+        }
         send("started", { threadId: sub.id, site: sub.site, title: sub.title, url: sub.url });
       } else {
         prev.idleSince = null;
@@ -421,15 +427,15 @@
 
     // When a Claude Code thread hands off between minimized (`proj:`) and overview (`thread:`)
     // representations (e.g. side panel toggled or overview link rendering a moment later),
-    // drop the superseded row instead of letting it fire a false completion.
-    const activeOverviewTitles = new Set(subs.filter((s) => s.id.startsWith("thread:") && s.title).map((s) => s.title.toLowerCase()));
-    const activeMinimizedTitles = new Set(subs.filter((s) => s.id.startsWith("proj:") && s.title).map((s) => s.title.toLowerCase()));
+    // drop the superseded row instead of letting it fire a false completion — but only when
+    // the counterpart representation newly appeared in this tick so same-title threads that
+    // were already running don't suppress each other's Ready notification.
     for (const [id, entry] of [...activeSubThreads]) {
       if (currentSubIds.has(id)) continue;
       const titleKey = (entry.title || "").toLowerCase();
       if (
-        (id.startsWith("proj:") && activeOverviewTitles.has(titleKey)) ||
-        (id.startsWith("thread:") && activeMinimizedTitles.has(titleKey))
+        (id.startsWith("proj:") && newOverviewTitles.has(titleKey)) ||
+        (id.startsWith("thread:") && newMinimizedTitles.has(titleKey))
       ) {
         activeSubThreads.delete(id);
         send("drop", { threadId: id });

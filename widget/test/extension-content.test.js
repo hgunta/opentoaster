@@ -443,3 +443,38 @@ test("Claude Code minimized entry drops cleanly without false completion when ov
   assert.ok(env.sent.some((m) => m.type === "drop" && m.threadId === projId));
   assert.ok(!env.sent.some((m) => m.type === "finished" && m.threadId === projId));
 });
+
+test("finished minimized thread is not dropped when an already-running overview thread shares its title", () => {
+  const overview = makeEl("div", {}, {
+    children: [
+      makeEl("a", { href: "/code/project/chan_1?thread=cmsg_1" }, { text: "Fix build" }),
+      makeEl("span", {}, { text: "Working" })
+    ]
+  });
+  const minimized1 = makeEl("div", {}, {
+    children: [
+      makeEl("span", { id: "m1", "data-question-stop-entry": "" }, {
+        children: ["Fix build", makeEl("span", { class: "sr-only" }, { text: "Working" })]
+      })
+    ]
+  });
+  const minimized2 = makeEl("div", {}, {
+    children: [
+      makeEl("span", { id: "m2", "data-question-stop-entry": "" }, {
+        children: ["Fix build", makeEl("span", { class: "sr-only" }, { text: "Working" })]
+      })
+    ]
+  });
+
+  const env = loadContent({ pathname: "/code/project/chan_1", elements: [overview, minimized1, minimized2] });
+  const projId = env.sent.find((m) => m.type === "started" && m.threadId.startsWith("proj:"))?.threadId;
+  assert.ok(projId);
+
+  // Second minimized thread finishes while overview thread with the same title keeps running.
+  env.setElements([overview, minimized1]);
+  env.advance(0);
+  env.advance(1600);
+
+  assert.ok(!env.sent.some((m) => m.type === "drop" && m.threadId === projId));
+  assert.ok(env.sent.some((m) => m.type === "finished" && m.threadId === projId));
+});
