@@ -212,6 +212,17 @@
     return false;
   }
 
+  const elementKeys = new WeakMap();
+  let nextElementKey = 1;
+  function getElementKey(el) {
+    let key = elementKeys.get(el);
+    if (!key) {
+      key = `el${nextElementKey++}`;
+      elementKeys.set(el, key);
+    }
+    return key;
+  }
+
   // Extracts individually identifiable running threads/tasks on multi-thread surfaces
   // (Claude Code Projects and Claude Duet) so each gets its own row in OpenToaster.
   function extractSubThreads() {
@@ -263,9 +274,7 @@
       }
 
       // 3. Minimized thread entries in the main project pane ([data-question-stop-entry])
-      const allEntries = [...document.querySelectorAll("[data-question-stop-entry]")];
-      for (let i = 0; i < allEntries.length; i++) {
-        const el = allEntries[i];
+      for (const el of document.querySelectorAll("[data-question-stop-entry]")) {
         if (!isVisible(el)) continue;
         const srTexts = el.querySelectorAll ? [...el.querySelectorAll(".sr-only")].map((s) => s.textContent || "") : [];
         const srRunning = srTexts.some((t) => /^\s*(step\s+\d+|working|running)\b/i.test(t) && !/\b(resolved|idle)\b/i.test(t));
@@ -278,7 +287,7 @@
           overviewTitleCounts.set(titleKey, coveredByOverview - 1);
           continue;
         }
-        const entryId = el.getAttribute("id") || String(i);
+        const entryId = el.getAttribute("id") || getElementKey(el);
         add({
           id: `proj:${currentPath}:${entryId}:${title}`,
           site: "Claude Code",
