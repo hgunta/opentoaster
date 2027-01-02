@@ -70,7 +70,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         if (msg.type === "settled" && entry.status === "generating" && entry.reviving) {
           const seen = focused && isRowUrlViewed(entry, tab.url);
-          Object.assign(entry, { status: "done", finishedAt: now, seen });
+          Object.assign(entry, { status: "done", finishedAt: now, seen, settledFromReviveAt: now });
           delete entry.reviving;
           delete entry.revivedAt;
         }
@@ -96,11 +96,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       favIconUrl: tab.favIconUrl || prev?.favIconUrl || null
     };
     if (msg.type === "started") {
-      const startedAt = prev?.status === "generating" ? prev.startedAt : now;
+      const resumedAfterRevive =
+        prev?.status === "done" &&
+        !prev.seen &&
+        prev.settledFromReviveAt != null &&
+        now - prev.settledFromReviveAt < REVIVE_SETTLE_GRACE_MS;
+      const startedAt = (prev?.status === "generating" || resumedAfterRevive) && prev?.startedAt ? prev.startedAt : now;
       Object.assign(t, { status: "generating", startedAt, finishedAt: null, seen: false });
+      delete t.settledFromReviveAt;
     }
     if (msg.type === "finished") {
       Object.assign(t, { status: "done", finishedAt: now, seen: await isRowViewed(tab, t) });
+      delete t.settledFromReviveAt;
     }
     // `reviving` lasts only until the reloaded page reports; `revivedAt` is the reload cooldown for the whole task.
     if (msg.type !== "hello" && msg.type !== "update") delete t.reviving;
@@ -191,6 +198,7 @@ chrome.tabs.onRemoved.addListener((tabId) =>
 // Probing via sendMessage wakes throttled tabs without reloading; if a tab is discarded, frozen, or unresponsive,
 // reload it so the page reports its real state (content.js sends "settled" if it's no longer working).
 const REVIVE_INTERVAL_MS = 5 * 60 * 1000;
+const REVIVE_SETTLE_GRACE_MS = 60 * 1000;
 const PROBE_INTERVAL_MS = 10 * 1000;
 const PROBE_TIMEOUT_MS = 2000;
 

@@ -49,8 +49,8 @@
   const GENERIC_LABEL = /\bstop\s+(generating|streaming|response|answering|task|run|agent)\b/i;
   const POLL_MS = 750;
   const FINISH_DEBOUNCE_MS = 1500;
-  // Long enough for a reloaded chat to render its Stop button if it's still working.
-  const SETTLE_MS = 15000;
+  // Long enough for a reloaded background/occluded SPA to hydrate and render its Stop button if it's still working.
+  const SETTLE_MS = 45000;
 
   const site = SITES[location.hostname];
   if (!site) return;
@@ -478,7 +478,7 @@
         send("finished");
       }
     }
-    if (!settled && now - loadedAt >= SETTLE_MS) {
+    if (!settled && (!document.readyState || document.readyState === "complete") && now - loadedAt >= SETTLE_MS) {
       settled = true;
       send("settled");
     }
@@ -489,15 +489,15 @@
   }
 
   // Background/occluded tabs throttle setInterval to once per minute; observe DOM changes while
-  // generating so idleSince is stamped as soon as the Stop button disappears.
+  // generating (and while hydrating before settle) so Stop button mount/unmount is detected promptly.
   let mutationPending = false;
   const observer = new MutationObserver(() => {
-    const busy = generating || activeSubThreads.size > 0;
-    if (!alive || !busy || mutationPending) return;
+    const active = generating || activeSubThreads.size > 0 || !settled;
+    if (!alive || !active || mutationPending) return;
     mutationPending = true;
     queueMicrotask(() => {
       mutationPending = false;
-      if (alive && (generating || activeSubThreads.size > 0)) tick();
+      if (alive && (generating || activeSubThreads.size > 0 || !settled)) tick();
     });
   });
   if (document.documentElement) {

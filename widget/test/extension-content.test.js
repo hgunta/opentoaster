@@ -89,15 +89,17 @@ function queryTree(root, sel) {
   return walkElements(root.childNodes || []).filter((el) => matchesSelector(el, sel));
 }
 
-function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1", search = "", title = "Snowboarding - Claude Code", buttons = [], elements = [] } = {}) {
+function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1", search = "", title = "Snowboarding - Claude Code", buttons = [], elements = [], readyState = "complete" } = {}) {
   const sent = [];
   const listeners = [];
   const timers = [];
+  const mutationCallbacks = [];
   let currentElements = [...buttons, ...elements];
   let now = 1000;
 
   const document = {
     title,
+    readyState,
     documentElement: {},
     querySelectorAll: (sel) => {
       const all = walkElements(currentElements);
@@ -120,6 +122,9 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
   };
 
   class MutationObserver {
+    constructor(cb) {
+      mutationCallbacks.push(cb);
+    }
     observe() {}
     disconnect() {}
   }
@@ -148,6 +153,7 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
 
   return {
     sent,
+    document,
     location: loc,
     setPath: (nextPath, nextSearch = "") => {
       loc.pathname = nextPath;
@@ -163,6 +169,13 @@ function loadContent({ hostname = "claude.ai", pathname = "/code/project/chan_1"
     advance: (ms) => {
       now += ms;
       timers.forEach((fn) => fn());
+    },
+    advanceClockOnly: (ms) => {
+      now += ms;
+    },
+    triggerMutation: async () => {
+      mutationCallbacks.forEach((cb) => cb());
+      await Promise.resolve();
     },
     sendMsg: (msg) => {
       let response;
@@ -336,6 +349,8 @@ test("revived multi-thread tab still sends settled when one sub-thread remains r
 
   assert.ok(env.sent.some((m) => m.type === "started" && m.threadId === "duet:still_running"));
   env.advance(16000);
+  assert.equal(env.sent.some((m) => m.type === "settled" && !m.threadId), false);
+  env.advance(30000);
   assert.ok(env.sent.some((m) => m.type === "settled" && !m.threadId));
 });
 
@@ -508,4 +523,33 @@ test("resolved overview thread does not borrow working status across section bou
   const startedIds = env.sent.filter((m) => m.type === "started").map((m) => m.threadId);
   assert.ok(!startedIds.includes("thread:cmsg_done"));
   assert.ok(startedIds.some((id) => id.startsWith("proj:")));
+});
+
+test("slow-hydrating reloaded Devin tab does not false-settle at 25s and detects Stop button via MutationObserver", async () => {
+  const env = loadContent({ hostname: "app.devin.ai", pathname: "/sessions/abc", title: "Devin", buttons: [] });
+
+  env.advance(24000);
+  assert.equal(env.sent.some((m) => m.type === "settled"), false, "must not settle during 25s hydration");
+
+  // Simulate throttled background tab: Stop button mounts at 25s without setInterval firing.
+  env.advanceClockOnly(1000);
+  env.setButtons([makeButton({ "aria-label": "Stop Devin" })]);
+  await env.triggerMutation();
+
+  assert.ok(env.sent.some((m) => m.type === "started" && m.site === "Devin"));
+  assert.equal(env.sent.some((m) => m.type === "settled"), false);
+
+  env.advance(30000);
+  assert.equal(env.sent.some((m) => m.type === "settled"), false, "once started, must never send settled");
+});
+
+test("reloaded tab waits for document.readyState === complete before sending settled", () => {
+  const env = loadContent({ hostname: "app.devin.ai", pathname: "/sessions/abc", title: "Devin", readyState: "loading" });
+
+  env.advance(50000);
+  assert.equal(env.sent.some((m) => m.type === "settled"), false);
+
+  env.document.readyState = "complete";
+  env.advance(750);
+  assert.ok(env.sent.some((m) => m.type === "settled"));
 });
