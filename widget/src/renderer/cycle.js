@@ -1,4 +1,4 @@
-// Ctrl+Alt+R / Ctrl+Cmd+R: step a highlight through the finished chats (Ready, then Eaten).
+// Ctrl+Alt+R / Ctrl+Cmd+R: step a highlight through chats (Ready, then Toasting, then Eaten).
 // While the user keeps pressing, the list keeps the order it had at the first press, so the
 // highlighted chat doesn't jump to another section when opening it marks it as eaten.
 (function (root) {
@@ -13,12 +13,12 @@
     const active = (now) => now - lastAt < idleMs;
     const keysOf = (g) => ({ running: g.running.map((t) => t.key), fresh: g.fresh.map((t) => t.key), read: g.read.map((t) => t.key) });
 
-    // Returns the key of the chat to open, or null when there is nothing finished.
+    // Returns the key of the chat to open, or null when there are no chats.
     function next(g, now) {
-      const live = new Set([...g.fresh, ...g.read].map((t) => t.key));
+      const live = new Set([...g.fresh, ...g.running, ...g.read].map((t) => t.key));
       if (!active(now) || !order.some((k) => live.has(k))) {
         frozen = keysOf(g);
-        order = [...frozen.fresh, ...frozen.read];
+        order = [...frozen.fresh, ...frozen.running, ...frozen.read];
         index = -1;
       }
       for (let i = 0; i < order.length; i++) {

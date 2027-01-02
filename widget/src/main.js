@@ -159,7 +159,7 @@ async function showBrowserSetup() {
 function menuTemplate() {
   return [
     { label: "Expand / shrink to toaster", accelerator: TOGGLE_SHORTCUT, click: toggleCollapsed },
-    { label: "Cycle through finished chats", accelerator: CYCLE_SHORTCUT, click: cycleChats },
+    { label: "Cycle through chats", accelerator: CYCLE_SHORTCUT, click: cycleChats },
     { label: "Show / hide completely", click: toggleWindow },
     {
       label: process.platform === "darwin" ? "Start at login" : "Start with Windows",
@@ -337,7 +337,7 @@ if (process.argv.includes("--remove-hooks")) {
     const mac = process.platform === "darwin";
     const shortcuts = [
       [TOGGLE_SHORTCUT, toggleCollapsed, mac ? "Ctrl+Cmd+T" : "Ctrl+Alt+T", "expand or shrink the widget"],
-      [CYCLE_SHORTCUT, cycleChats, mac ? "Ctrl+Cmd+R" : "Ctrl+Alt+R", "cycle through finished chats"]
+      [CYCLE_SHORTCUT, cycleChats, mac ? "Ctrl+Cmd+R" : "Ctrl+Alt+R", "cycle through chats"]
     ];
     const taken = shortcuts.filter(([accel, fn]) => !globalShortcut.register(accel, fn));
     if (taken.length) {

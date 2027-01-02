@@ -5,11 +5,11 @@ const { createCycle } = require("../src/renderer/cycle");
 const t = (key) => ({ key });
 const groups = (running, fresh, read) => ({ running: running.map(t), fresh: fresh.map(t), read: read.map(t) });
 
-test("steps through Ready chats, then Eaten ones, then wraps to the top", () => {
+test("steps through Ready chats, then Toasting, then Eaten, then wraps to the top", () => {
   const c = createCycle();
   const g = groups(["r"], ["a", "b"], ["x"]);
-  assert.deepEqual([0, 100, 200, 300].map((now) => c.next(g, now)), ["a", "b", "x", "a"]);
-  assert.equal(c.current(300), "a");
+  assert.deepEqual([0, 100, 200, 300, 400].map((now) => c.next(g, now)), ["a", "b", "r", "x", "a"]);
+  assert.equal(c.current(400), "a");
 });
 
 test("keeps the first press's order while cycling, even after opening a chat marks it eaten", () => {
@@ -30,11 +30,11 @@ test("starts over from the top after a pause, using the current order", () => {
   assert.equal(c.next(g, 1000), "b");
 });
 
-test("skips chats that were cleared and returns null when nothing has finished", () => {
+test("skips chats that were cleared and returns null when there are no chats", () => {
   const c = createCycle();
   c.next(groups([], ["a", "b"], ["x"]), 0);
   assert.equal(c.next(groups([], ["a"], ["x"]), 100), "x");
-  assert.equal(createCycle().next(groups(["r"], [], []), 0), null);
+  assert.equal(createCycle().next(groups([], [], []), 0), null);
 });
 
 test("new chats that appear mid-cycle still show, after the frozen ones", () => {
@@ -43,11 +43,11 @@ test("new chats that appear mid-cycle still show, after the frozen ones", () => 
   assert.deepEqual(c.arrange(groups(["n"], ["z", "a"], []), 100), groups(["n"], ["a", "z"], []));
 });
 
-test("an empty press does not freeze out a chat that finishes moments later", () => {
+test("an empty press does not freeze out a chat that appears moments later", () => {
   const c = createCycle();
-  assert.equal(c.next(groups(["r"], [], []), 0), null);
+  assert.equal(c.next(groups([], [], []), 0), null);
   assert.equal(c.active(100), false);
-  assert.equal(c.next(groups([], ["a"], []), 100), "a");
+  assert.equal(c.next(groups(["r"], [], []), 100), "r");
 });
 
 test("restarts on newly finished chats if all previously frozen ones were cleared", () => {

@@ -52,7 +52,7 @@ Terminal threads show up as `<project folder> · <your prompt>`. Clicking one ma
 - **–** shrinks the widget to a mini toaster: slices glow while chats are toasting, a slice pops up when one is ready, and badges show the counts. Click it to expand. Drag the header or the mini toaster to move it.
 - Speaker button mutes the toaster sound.
 - **Ctrl+Alt+T** switches between the full widget and the mini toaster from anywhere. On a Mac it is **Ctrl+Cmd+T**.
-- **Ctrl+Alt+R** (Mac: **Ctrl+Cmd+R**) cycles through finished chats from anywhere. Each press opens the toaster, moves a highlight box to the next chat (Ready first, then Eaten, then back to the top) and brings that chat's tab to the front. The list holds still while you keep pressing and settles about two seconds after you stop. Terminal and Claude Desktop chats are only highlighted and marked read, because the widget can't bring those windows forward.
+- **Ctrl+Alt+R** (Mac: **Ctrl+Cmd+R**) cycles through chats from anywhere. Each press opens the toaster, moves a highlight box to the next chat (Ready first, then Toasting, then Eaten, then back to the top) and brings that chat's tab to the front. The list holds still while you keep pressing and settles about two seconds after you stop. Terminal and Claude Desktop chats are only highlighted and marked read, because the widget can't bring those windows forward.
 - Right-click the widget or the tray icon: Theme (Match Windows / Light / Dark), hide completely, toggle "Start with Windows", quit.
 
 ## How it works
