@@ -199,7 +199,7 @@ for (const handle of [$("header"), $("#pill")]) {
 }
 window.widget.onCollapse(setCollapsed);
 
-// Ctrl+Alt+R / Ctrl+Cmd+R: move the highlight to the next finished chat and open it.
+// Ctrl+Alt+R / Ctrl+Cmd+R: move the highlight to the next chat and open it.
 window.widget.onCycle(() => {
   hideAutoOpen = null; // a new press may reopen Eaten, even for the same chat
   if (collapsed) setCollapsed(false);
