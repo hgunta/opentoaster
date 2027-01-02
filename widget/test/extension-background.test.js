@@ -225,3 +225,40 @@ test("minimized Claude Code project thread pops Ready even when the project tab 
   await bg.activateTab(7);
   assert.equal(bg.threads()["7:proj:/code/project/chan_1:el1:Run toast 1"].seen, false);
 });
+
+test("a late started event shortly after an unseen revived settle preserves the original startedAt timer", async () => {
+  const tab = { id: 7, discarded: true };
+  const bg = loadBackground(tab);
+  await bg.send("started");
+  const originalStartedAt = bg.threads()[7].startedAt;
+
+  await bg.alarm();
+  assert.deepEqual(bg.reloads, [7]);
+  await bg.send("hello");
+  await bg.send("settled");
+  assert.equal(bg.threads()[7].status, "done");
+  assert.equal(bg.threads()[7].seen, false);
+
+  await new Promise((r) => setTimeout(r, 10));
+  await bg.send("started");
+  assert.equal(bg.threads()[7].status, "generating");
+  assert.equal(bg.threads()[7].startedAt, originalStartedAt);
+});
+
+test("a new started event after the user viewed a revived-settled tab starts a fresh timer", async () => {
+  const tab = { id: 7, discarded: true };
+  const bg = loadBackground(tab);
+  await bg.send("started");
+  const originalStartedAt = bg.threads()[7].startedAt;
+
+  await bg.alarm();
+  await bg.send("hello");
+  await bg.send("settled");
+  await bg.activateTab(7);
+  assert.equal(bg.threads()[7].seen, true);
+
+  await new Promise((r) => setTimeout(r, 10));
+  await bg.send("started");
+  assert.equal(bg.threads()[7].status, "generating");
+  assert.ok(bg.threads()[7].startedAt > originalStartedAt);
+});
